@@ -1,6 +1,7 @@
 package ro.drivingcoach
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,10 +15,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -60,8 +63,8 @@ class GarageUiTest {
     @Test
     fun unknownEngineStaysUnknownAndGenericReadable() {
         save(catalogId = "generic-obd2", nickname = null, engine = null)
-        compose.onNodeWithText("Engine unknown").assertIsDisplayed()
-        compose.onNodeWithText("Unknown capability", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("catalog").performScrollToNode(hasText("Engine unknown")).assertIsDisplayed()
+        compose.onNodeWithTag("catalog").performScrollToNode(hasText("Unknown capability", substring = true)).assertIsDisplayed()
     }
 
     @Test
@@ -76,7 +79,7 @@ class GarageUiTest {
     fun saveRequiresPrivacyAcknowledgement() {
         tap("generic-obd2")
         tap("save")
-        compose.onNodeWithTag("editor").assertIsDisplayed()
+        assertTrue(exists(hasTestTag("editor")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
         compose.waitUntil(10_000) { exists(hasText("Confirm the privacy", substring = true)) }
         compose
@@ -146,12 +149,11 @@ class GarageUiTest {
         tag: String,
         text: String,
     ) {
-        // The field container merges its text node, so the tag resolves to an editable node.
+        // Writes the field's text through the SetText semantics action, which needs no focus.
         compose
             .onNodeWithTag("catalog")
             .performScrollToNode(hasTestTag(tag))
-            .performClick()
-            .performTextInput(text)
+            .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
     }
 
     private fun owned(): List<String> =

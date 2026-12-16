@@ -235,3 +235,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Root cause of the button failures: the editor was one tall lazy item. Scrolling brought the whole item into view, so the save, cancel and privacy controls sat below the visible list area. The text-input failure (`RequestFocus is defined`) came from the test tag sitting on a field container without merged semantics.
 - Fix (software only, not yet hosted-verified): the editor is now split into separate lazy items with keys, and its draft state is held in one `DraftFields` object. Field containers use `semantics(mergeDescendants = true)` so the tagged node accepts focus and text input. The test helper uses `performClick()` then `performTextInput()`.
 - Still open: whether the save path closes the editor on the emulator. The next hosted run decides this.
+
+## B23 · 002.3 hosted run 49924114977 · 2026-12-17
+
+- `checks` passed. API 36: 12 of 17 tests passed, including cancel, the seed walk, the Spring/electric note, restart-free paths, and the existing SmokeTest and GarageRepositoryTest. Before this change the cancel test had been passing vacuously, because the editor's `editor` tag was dropped in the split.
+- API 26 failed the offline gate again (`Active default network: 101`) before any test ran. Added a best-effort `cmd wifi set-wifi-enabled disabled` before the gate. The gate itself is unchanged. Untested until the next hosted run.
+- Remaining API 36 failures: text entry (`RequestFocus is defined`) and two assertions on off-screen text ("Engine unknown", the privacy message). Fixes: text entry now writes through the `SetText` semantics action; the owned-card and privacy assertions scroll to their node first; the `editor` tag is restored on the editor title block so the cancel check is meaningful again.
+- Local: ktlint, architecture and the androidTest compile pass. The emulator tests have not run since this change.

@@ -42,6 +42,8 @@ setup_command wm dismiss-keyguard
 timeout 20 adb shell settings put global airplane_mode_on 1 || true
 timeout 20 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true || true
 timeout 20 adb shell svc wifi disable || echo "svc wifi disable unavailable on this image"
+# Some images expose the Wi-Fi shell command instead of svc. Best-effort only; the gate below still decides.
+timeout 20 adb shell cmd wifi set-wifi-enabled disabled || true
 timeout 20 adb shell svc data disable || echo "svc data disable unavailable on this image"
 deadline=$((SECONDS + 90))
 while true; do

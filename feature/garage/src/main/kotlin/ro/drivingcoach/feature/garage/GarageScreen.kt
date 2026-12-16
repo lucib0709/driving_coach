@@ -275,8 +275,10 @@ private fun LazyListScope.vehicleEditor(
     onCancel: () -> Unit,
 ) {
     item(key = "editor-title") {
-        Text(titleOf(definition), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.labelLarge)
+        Column(Modifier.testTag("editor")) {
+            Text(titleOf(definition), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.labelLarge)
+        }
     }
     item(key = "editor-market") {
         OutlinedTextField(draft.market, {
