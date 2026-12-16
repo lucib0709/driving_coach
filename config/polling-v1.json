@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "status": "proposed",
+  "notes": "Intervals are proposals. Measured support, freshness and throughput must replace them at H2 before any field claim.",
+  "signals": [
+    { "pid": "010D", "signal": "SPEED", "intervalMillis": 500, "priority": 1 },
+    { "pid": "010C", "signal": "RPM", "intervalMillis": 1000, "priority": 2 },
+    { "pid": "0104", "signal": "LOAD", "intervalMillis": 2000, "priority": 3 },
+    { "pid": "0105", "signal": "COOLANT", "intervalMillis": 5000, "priority": 4 }
+  ]
+}

@@ -17,6 +17,7 @@ enum class StandardRead(
     ENGINE_RPM(0x01, 0x0C, ReadPurpose.SAMPLE),
     VEHICLE_SPEED(0x01, 0x0D, ReadPurpose.SAMPLE),
     COOLANT_TEMPERATURE(0x01, 0x05, ReadPurpose.SAMPLE),
+    ENGINE_LOAD(0x01, 0x04, ReadPurpose.SAMPLE),
     STORED_DTC(0x03, null, ReadPurpose.PARKED_DIAGNOSTIC),
     ;
 
