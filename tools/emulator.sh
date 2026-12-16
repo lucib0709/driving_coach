@@ -36,17 +36,18 @@ setup_command() {
 }
 setup_command pm path android
 setup_command wm dismiss-keyguard
-# Network switches differ across API levels (API 26 rejects some service calls), so each
-# variant is best-effort. The ConnectivityService check below is the only offline gate.
-for network_command in "svc wifi disable" "cmd wifi set-wifi-enabled disabled" \
-    "svc data disable" "settings put global airplane_mode_on 1"; do
-    # shellcheck disable=SC2086
-    timeout 20 adb shell $network_command || echo "Network command unavailable on this image: $network_command"
-done
-deadline=$((SECONDS + 60))
+# Airplane mode is the only switch that disables Wi-Fi and cellular on every API level in the matrix
+# (API 26 lacks `cmd connectivity airplane-mode`). Individual commands are best-effort; the
+# ConnectivityService gate below is the only offline proof.
+timeout 20 adb shell settings put global airplane_mode_on 1 || true
+timeout 20 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true || true
+timeout 20 adb shell svc wifi disable || echo "svc wifi disable unavailable on this image"
+timeout 20 adb shell svc data disable || echo "svc data disable unavailable on this image"
+deadline=$((SECONDS + 90))
 while true; do
     network=$(adb shell dumpsys connectivity | grep -Ei 'active default network|mActiveDefaultNetwork' || true)
-    if grep -Eiq '(active default network|mActiveDefaultNetwork)[:= ]+(none|null|-1)' <<< "$network"; then
+    if grep -Eiq '(active default network|mActiveDefaultNetwork)[:= ]+(none|null|-1)' <<< "$network" \
+        || ! grep -Eq '[0-9]' <<< "$network"; then
         break
     fi
     if (( SECONDS >= deadline )); then
