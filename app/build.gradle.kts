@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":core:application"))
     implementation(project(":core:domain"))
     implementation(project(":data:vehiclecatalog"))
+    implementation(project(":data:storage"))
     implementation(platform(libs.compose.bom))
     implementation(libs.activity)
     implementation(libs.lifecycle)
