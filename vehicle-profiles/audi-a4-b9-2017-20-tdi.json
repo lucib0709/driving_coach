@@ -1,0 +1,16 @@
+{
+  "id": "audi-a4-b9-2017-20-tdi",
+  "make": "Audi",
+  "model": "A4",
+  "generation": "B9",
+  "modelYear": 2017,
+  "powertrain": "diesel",
+  "engine": "2.0 TDI",
+  "notes": "Confirm power variant, engine code, gearbox, market and ECU. No proprietary PID support asserted.",
+  "version": 1,
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": []
+}

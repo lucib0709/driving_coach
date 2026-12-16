@@ -33,3 +33,8 @@ References do not validate proprietary PID support or detection thresholds. No S
 - https://developer.android.com/about/versions/14/changes/fgs-types-required
 - https://www.obdlink.com/developers/
 Implementation and vehicle testing remain pending.
+
+## v0.4 decisions
+- ADR-13 Add Audi A4 B9 2017 2.0 TDI and Dacia Spring first-generation seeds. Spring was unveiled in 2020, with series model available in 2021; catalog uses 2021 and retains the 2020 launch note. Exact power variant, transmission and ECU are not asserted.
+- ADR-14 EV-specific energy and regeneration analytics are conditional enhanced features; no combustion-only scoring for EVs.
+- Official Dacia reference: https://www.dacia.ro/noutati/produs/noua-dacia-spring-revolutie-electrica.html (16 October 2020, orders announced for spring 2021). No hardware validation completed.

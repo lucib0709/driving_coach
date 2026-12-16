@@ -1,0 +1,16 @@
+{
+  "id": "dacia-spring-i-2021",
+  "make": "Dacia",
+  "model": "Spring",
+  "generation": "I",
+  "modelYear": 2021,
+  "powertrain": "electric",
+  "engine": "Electric",
+  "notes": "Presented in 2020; series model commercially available in 2021. Confirm actual model year, motor/battery variant and ECU. Legacy OBD availability not asserted; EV signals require verification.",
+  "version": 1,
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": []
+}
