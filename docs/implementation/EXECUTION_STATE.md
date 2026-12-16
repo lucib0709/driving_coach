@@ -242,3 +242,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - API 26 failed the offline gate again (`Active default network: 101`) before any test ran. Added a best-effort `cmd wifi set-wifi-enabled disabled` before the gate. The gate itself is unchanged. Untested until the next hosted run.
 - Remaining API 36 failures: text entry (`RequestFocus is defined`) and two assertions on off-screen text ("Engine unknown", the privacy message). Fixes: text entry now writes through the `SetText` semantics action; the owned-card and privacy assertions scroll to their node first; the `editor` tag is restored on the editor title block so the cancel check is meaningful again.
 - Local: ktlint, architecture and the androidTest compile pass. The emulator tests have not run since this change.
+
+## B24 · 002.3 hosted run 49927190945 · 2026-12-17
+
+- The API 26 offline gate passed with the new Wi-Fi command, so the gate change is verified on hosted CI. `checks` passed.
+- Text entry: the merged field container lacks the SetText action, so the test now targets the editable node below the tagged container and writes through SetText.
+- Real open question: saves do not create vehicles on either emulator. `unknownEngine` finds no owned card, and `saveRequiresPrivacy` finds the editor gone after a save that should have been refused for missing consent. The cause is not yet known. The privacy test now prints the semantics tree on failure.

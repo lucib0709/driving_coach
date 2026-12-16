@@ -11,11 +11,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -79,7 +81,7 @@ class GarageUiTest {
     fun saveRequiresPrivacyAcknowledgement() {
         tap("generic-obd2")
         tap("save")
-        assertTrue(exists(hasTestTag("editor")))
+        assertTrue("editor closed without a saved vehicle: ${tree()}", exists(hasTestTag("editor")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
         compose.waitUntil(10_000) { exists(hasText("Confirm the privacy", substring = true)) }
         compose
@@ -149,10 +151,17 @@ class GarageUiTest {
         tag: String,
         text: String,
     ) {
-        // Writes the field's text through the SetText semantics action, which needs no focus.
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag))
+        // The editable node is the SetText node below the tagged field container, not the container itself.
+        val editable = SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)
+        val nodes = compose.onAllNodes(editable, useUnmergedTree = true).fetchSemanticsNodes()
+        val index =
+            nodes.indexOfFirst { node ->
+                generateSequence(node) { it.parent }.any { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+            }
+        check(index >= 0) { "no editable node under $tag" }
         compose
-            .onNodeWithTag("catalog")
-            .performScrollToNode(hasTestTag(tag))
+            .onAllNodes(editable, useUnmergedTree = true)[index]
             .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
     }
 
@@ -161,6 +170,8 @@ class GarageUiTest {
             .onAllNodes(ownedMatcher)
             .fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("owned-") }
+
+    private fun tree(): String = compose.onRoot().printToString().take(6000)
 
     private fun exists(matcher: SemanticsMatcher): Boolean = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
