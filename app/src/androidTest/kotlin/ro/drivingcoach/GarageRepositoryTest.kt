@@ -108,6 +108,7 @@ class GarageRepositoryTest {
             assertEquals(car.id, snapshot.selection.vehicleId)
             assertTrue(snapshot.drivers.single { it.id == "driver-ana-01" }.revokedAtMillis == 3L)
             assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.select(car.id, "driver-ana-01", null, 4) } }
+            Unit
         }
 
     @Test
