@@ -142,3 +142,7 @@ Supplemental `./gradlew --offline --dependency-verification strict architectureC
 ## B10 · Plugin checksum and API 26 network setup · 2026-12-16
 
 Run 49879087356 (commit b8e7942): API 36 passed; API 26 failed because `svc wifi disable` was fatal on that image, and `checks` failed under strict verification because the Gradle Plugin Portal serves a different marker POM for `org.jetbrains.kotlin.android.gradle.plugin-2.2.21.pom` than Maven Central. Added the plugin-portal SHA-256 as a second accepted checksum for that artifact (verified by download, strict `gradlew help` resolves plugins). Network-disable commands are now best-effort with fallbacks; the ConnectivityService check remains the required offline gate.
+
+## B11 · Hosted green on 96b165e · 2026-12-16
+
+Run [49883663274](https://github.com/lucib0709/driving_coach/actions/runs/49883663274) passed all jobs: checks, build, emulator API 26 and API 36 offline instrumentation, and verify-download (exact downloaded APK installed and launched on a clean emulator). Fixes in this step: checksums for Kotlin JVM, Compose and serialization plugin markers from the plugin portal (AGP markers verified against Google Maven, unchanged); API 36 offline gate now uses airplane mode and accepts only an explicit no-default-network reading from ConnectivityService.
