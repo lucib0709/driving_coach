@@ -60,3 +60,24 @@ class OfflineTest(unittest.TestCase):
         ET.SubElement(self.root.find("application"), "service", {ANDROID + "exported": "true"})
         with self.assertRaisesRegex(ValueError, "Unexpected exported"):
             verify_manifest(self.root, "ro.drivingcoach")
+
+class ResourceTest(unittest.TestCase):
+    def test_romanian_covers_all_display_strings(self):
+        def keys(folder):
+            root = ET.parse(f"app/src/main/res/{folder}/strings.xml").getroot()
+            return {node.get("name") for node in root
+                    if node.get("translatable") != "false" and (node.text or "").strip()}
+
+        self.assertEqual(keys("values"), keys("values-ro"))
+
+    def test_backup_excludes_user_data_for_both_android_generations(self):
+        directory = "app/src/main/res/xml/"
+        legacy = ET.parse(directory + "backup_rules.xml").getroot()
+        modern = ET.parse(directory + "data_extraction_rules.xml").getroot()
+        domains = {"root", "file", "database", "sharedpref", "external",
+                   "device_root", "device_file", "device_database", "device_sharedpref"}
+        for rules in [legacy, modern.find("cloud-backup"), modern.find("device-transfer")]:
+            self.assertIsNotNone(rules)
+            self.assertEqual(domains, {entry.get("domain") for entry in rules.findall("exclude")
+                                       if entry.get("path") == "."})
+            self.assertFalse(rules.findall("include"))
