@@ -52,7 +52,7 @@ registerLint("ktlintFormat", true)
 
 tasks.register("replayTest") {
     group = "verification"
-    dependsOn(":core:application:test", ":test:replay:test")
+    dependsOn(":core:application:test", ":test:replay:test", ":data:obd:test")
 }
 
 apply(from = "gradle/verification.gradle.kts")

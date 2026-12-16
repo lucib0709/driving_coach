@@ -146,3 +146,13 @@ Run 49879087356 (commit b8e7942): API 36 passed; API 26 failed because `svc wifi
 ## B11 · Hosted green on 96b165e · 2026-12-16
 
 Run [49883663274](https://github.com/lucib0709/driving_coach/actions/runs/49883663274) passed all jobs: checks, build, emulator API 26 and API 36 offline instrumentation, and verify-download (exact downloaded APK installed and launched on a clean emulator). Fixes in this step: checksums for Kotlin JVM, Compose and serialization plugin markers from the plugin portal (AGP markers verified against Google Maven, unchanged); API 36 offline gate now uses airplane mode and accepts only an explicit no-default-network reading from ConnectivityService.
+
+## B12 · 002.1, 003.1, 003.2 software · 2026-12-16
+
+Session scope: continue the backlog in dependency order, software-only where hardware is pending.
+
+- 002.1: `BundledCatalog` now rejects any profile containing a URL or `$ref` (remote reference). New `CatalogValidationTest` covers shuffled input, digest equals SHA-256 of bundled bytes, duplicate IDs under another file name, wrong version, remote reference, OEM signal grant, corrupt generic fallback, invalid UTF-8 and oversized assets. Local: `:data:vehiclecatalog:test` passed.
+- 003.1: new `core:domain` `DiagnosticAccess.kt` (purposes, lease modes, code-owned `StandardRead` allowlist with exact-match parsing, `ReadPolicy`). New JVM module `:data:obd` (D14): `SessionArbiter` (one lease, generation counter, grant/revoke and check-and-write under one mutex) and `CheckedTransport` over an internal raw wire. Tests: zero bytes for revoked, forged, wrong-purpose, wrong-mode and unconfirmed-parked requests; exactly one code-owned frame when permitted; fuzzed identifiers never match; double grant rejected.
+- 003.2: `ElmExchange` (one request in flight, bounded prompt-terminated read, overflow drain, timeout distinct from link closure, cancellation propagates) and pure `ElmParser` (echo verification, status lines, negative responses, header-aligned responder isolation, duplicate and unknown responder rejection, PID and service matching). Tests replay every split point, stale and mismatched replies, two responders, overflow recovery and a 3000-case fuzz that never yields a positive reply for another service. Local `:data:obd:test` passed.
+- Architecture: `:data:obd` added as a JVM module with only `:core:domain` as dependency, registered in `tools/architecture.py` and in `replayTest`. `architectureCheck`, `ktlintCheck` passed locally.
+- Not done in 003.2: stamping of send/receive and latency; those need the live clock adapter and are deferred to 003.4. 003.3 (PID decoders, polling scheduler) is next, with physical H2 remaining.

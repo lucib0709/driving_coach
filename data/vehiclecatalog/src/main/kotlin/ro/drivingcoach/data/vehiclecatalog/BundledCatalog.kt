@@ -34,7 +34,10 @@ class BundledCatalog(
         val vehicles =
             files().map { (file, bytes) ->
                 require(bytes.size in 1..65536)
-                val seed = Json.decodeFromString<Seed>(bytes.decodeToString(throwOnInvalidSequence = true))
+                // Profiles are signed local data. Any URL or schema reference could load remote behavior.
+                val text = bytes.decodeToString(throwOnInvalidSequence = true)
+                require(!text.contains("://") && !text.contains("\$ref") && !text.contains("\\u0000"))
+                val seed = Json.decodeFromString<Seed>(text)
                 require(file == "${seed.id}.json" && seed.id.matches(Regex("[a-z0-9-]+")))
                 require(seed.version > 0 && seed.make.isNotBlank() && seed.model.isNotBlank())
                 require(seed.modelYear == null || seed.modelYear in 1886..2100)

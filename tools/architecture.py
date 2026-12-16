@@ -19,7 +19,7 @@ EDGES = {
     )},
 }
 EDGES[":app"] = set(EDGES) - {REPLAY}
-JVM = {DOMAIN, APPLICATION, ":core:analytics", REPLAY, ":data:vehiclecatalog"}
+JVM = {DOMAIN, APPLICATION, ":core:analytics", REPLAY, ":data:vehiclecatalog", ":data:obd"}
 COMMON = {"org.jetbrains.kotlin", "org.jetbrains.kotlinx", "org.jetbrains", "org.jetbrains.kotlin.plugin.compose"}
 UI = {"androidx.activity", "androidx.lifecycle", "androidx.navigation", "androidx.core",
       "androidx.compose", "androidx.compose.ui", "androidx.compose.runtime",
