@@ -10,23 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.designsystem.CoachTheme
 import ro.drivingcoach.core.designsystem.Panel
-import ro.drivingcoach.core.domain.VehicleDefinition
-import java.io.IOException
+import ro.drivingcoach.feature.garage.GarageScreen
+import ro.drivingcoach.feature.garage.GarageStore
 
 private enum class Tab(
     @field:StringRes val title: Int,
@@ -61,7 +59,8 @@ fun CoachApp(graph: AppGraph) {
     var tab by rememberSaveable { mutableStateOf(Tab.GARAGE) }
     var demo by rememberSaveable { mutableStateOf(false) }
     var theme by rememberSaveable { mutableStateOf(Appearance.SYSTEM) }
-    var vehicle by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val garage = remember(graph) { GarageStore(graph.garageService, scope) }
 
     CoachTheme(theme) {
         BackHandler(enabled = demo || tab != Tab.GARAGE) {
@@ -88,7 +87,7 @@ fun CoachApp(graph: AppGraph) {
             when {
                 demo -> Demo(area) { demo = false }
                 intro -> Welcome(area, { intro = false }, { demo = true })
-                tab == Tab.GARAGE -> Garage(area, graph, vehicle) { vehicle = it }
+                tab == Tab.GARAGE -> GarageScreen(garage, area)
                 else ->
                     LazyColumn(area, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         item { Heading(stringResource(tab.title)) }
@@ -142,71 +141,6 @@ private fun Welcome(
         item {
             OutlinedButton(onClick = demo, modifier = Modifier.fillMaxWidth().testTag("demo")) {
                 Text(stringResource(R.string.demo))
-            }
-        }
-    }
-}
-
-private sealed interface CatalogState {
-    data object Loading : CatalogState
-
-    data object Unavailable : CatalogState
-
-    data class Ready(
-        val vehicles: List<VehicleDefinition>,
-    ) : CatalogState
-}
-
-@Composable
-private fun Garage(
-    modifier: Modifier,
-    graph: AppGraph,
-    vehicle: String?,
-    select: (String) -> Unit,
-) {
-    val state by produceState<CatalogState>(CatalogState.Loading, graph) {
-        value =
-            try {
-                CatalogState.Ready(graph.loadGarage())
-            } catch (_: IOException) {
-                CatalogState.Unavailable
-            } catch (_: IllegalArgumentException) {
-                CatalogState.Unavailable
-            }
-    }
-    LazyColumn(modifier.testTag("catalog"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Heading(stringResource(R.string.garage)) }
-        when (val loaded = state) {
-            CatalogState.Loading -> item { CircularProgressIndicator() }
-            CatalogState.Unavailable -> item { Text(stringResource(R.string.catalog_error)) }
-            is CatalogState.Ready -> {
-                item { Text(stringResource(R.string.catalog_hint)) }
-                items(loaded.vehicles, key = { it.id }) { definition ->
-                    val selected = definition.id == vehicle
-                    val name =
-                        if (definition.generic) {
-                            stringResource(R.string.generic)
-                        } else {
-                            listOfNotNull(definition.make, definition.model, definition.generation).joinToString(" ")
-                        }
-                    Surface(
-                        onClick = { select(definition.id) },
-                        modifier = Modifier.fillMaxWidth().testTag(definition.id),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(name, style = MaterialTheme.typography.titleMedium)
-                            if (!definition.generic) {
-                                Text(listOfNotNull(definition.year?.toString(), definition.engine).joinToString("  ·  "))
-                            }
-                            Text(
-                                stringResource(if (selected) R.string.chosen else R.string.unverified),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
-                }
             }
         }
     }

@@ -1,0 +1,145 @@
+package ro.drivingcoach
+
+import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextInput
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+
+// Each test starts with an empty garage database. Synthetic data only; no VIN, address or adapter identity is used.
+class GarageUiTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun clearDatabase() {
+            val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+            context.deleteDatabase("coach.db")
+        }
+    }
+
+    @Before
+    fun openGarage() {
+        compose.onNodeWithTag("start").performScrollTo().performClick()
+        compose.waitUntil(10_000) { exists(hasTestTag("catalog")) }
+    }
+
+    @Test
+    fun everySeedAndGenericIsReachable() {
+        listOf(
+            "audi-a4-b9-2017-20-tdi",
+            "volkswagen-golf-v-2009",
+            "opel-astra-k-2021-12-turbo",
+            "hyundai-santa-fe-cm-2011-22-crdi",
+            "dacia-spring-i-2021",
+            "generic-obd2",
+        ).forEach { id ->
+            compose.onNodeWithTag("catalog").performScrollToKey(id)
+            compose.onNodeWithTag(id).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun unknownEngineStaysUnknownAndGenericReadable() {
+        save(catalogId = "generic-obd2", nickname = null, engine = null)
+        compose.onNodeWithText("Engine unknown").assertIsDisplayed()
+        compose.onNodeWithText("Unknown capability", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun cancelingTheEditorSavesNothing() {
+        compose.onNodeWithTag("generic-obd2").performClick()
+        compose.onNodeWithTag("cancel").performClick()
+        assertFalse(exists(hasTestTag("editor")))
+        assertEquals(0, owned().size)
+    }
+
+    @Test
+    fun saveRequiresPrivacyAcknowledgement() {
+        compose.onNodeWithTag("generic-obd2").performClick()
+        compose.onNodeWithTag("save").performClick()
+        compose.onNodeWithTag("editor").assertIsDisplayed()
+        compose.onNodeWithText("Confirm the privacy", substring = true).assertIsDisplayed()
+        assertEquals(0, owned().size)
+    }
+
+    @Test
+    fun vehicleSurvivesRecreation() {
+        save(catalogId = "volkswagen-golf-v-2009", nickname = "Golf", engine = "1.9 TDI")
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) { owned().isNotEmpty() }
+        compose.onNodeWithText("Golf").assertIsDisplayed()
+    }
+
+    @Test
+    fun electricSeedShowsSpringNoteAndInapplicablePowertrain() {
+        compose.onNodeWithTag("catalog").performScrollToKey("dacia-spring-i-2021")
+        compose.onNodeWithText("Electric: combustion-only signals do not apply").assertIsDisplayed()
+        compose.onNodeWithText("Series seed year", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun duplicateNicknamesAreFlagged() {
+        save(catalogId = "generic-obd2", nickname = "Work", engine = null)
+        save(catalogId = "generic-obd2", nickname = "work", engine = null)
+        assertEquals(2, compose.onAllNodes(hasText("Another vehicle already uses this nickname.")).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun editingOneVehicleLeavesTheOtherUnchanged() {
+        save(catalogId = "generic-obd2", nickname = "Car A", engine = null)
+        save(catalogId = "generic-obd2", nickname = "Car B", engine = null)
+        val (first, second) = owned().sorted()
+        compose.onNodeWithTag("edit-$first").performClick()
+        compose.onNodeWithTag("nickname").performTextInput("!")
+        compose.onNodeWithTag("privacy").performClick()
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(10_000) { exists(hasTestTag("editor")).not() }
+        compose.onNodeWithTag("owned-$second").assertIsDisplayed()
+        compose.onNodeWithText("Car B").assertIsDisplayed()
+    }
+
+    private fun save(
+        catalogId: String,
+        nickname: String?,
+        engine: String?,
+    ) {
+        compose.onNodeWithTag("catalog").performScrollToKey(catalogId)
+        compose.onNodeWithTag(catalogId).performClick()
+        if (engine != null) compose.onNodeWithTag("engine-code").performTextInput(engine)
+        if (nickname != null) compose.onNodeWithTag("nickname").performTextInput(nickname)
+        compose.onNodeWithTag("privacy").performClick()
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(10_000) { !exists(hasTestTag("editor")) }
+    }
+
+    private fun owned(): List<String> =
+        compose
+            .onAllNodes(ownedMatcher)
+            .fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("owned-") }
+
+    private fun exists(matcher: SemanticsMatcher): Boolean = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    private val ownedMatcher =
+        SemanticsMatcher("owned vehicle tag") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("owned-") == true
+        }
+}

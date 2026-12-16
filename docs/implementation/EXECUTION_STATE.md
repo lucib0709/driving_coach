@@ -201,3 +201,16 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Local: `:core:application:test` passes (10 new `GarageServiceTest` cases; existing suites still green). `ktlintFormat` and `architectureCheck` pass.
 - Not yet done for 002.3: the `:feature:garage` Compose screens, EN/RO strings, wiring in `app`, and Compose UI tests (seed walk, unknown engine, locale change, cancel, restart, duplicate nicknames, Spring, generic). These need the new module in `settings.gradle.kts` and `tools/architecture.py`, plus lock and verification regeneration online. Compose UI is verifiable only in CI, so it is not claimed.
 - Status: 002.3 IN_PROGRESS.
+
+## B19 · 002.3 Compose garage UI · 2026-12-16
+
+- New module `:feature:garage` (Android library, namespace `ro.drivingcoach.feature.garage`, path `feature/garage`), registered in `settings.gradle.kts`. Its edges are `core:domain`, `core:application` and `core:designsystem` only, which `architectureCheck` enforces. Feature code cannot use `java.io`, so failures are caught as `Exception` with `CancellationException` rethrown.
+- `GarageStore` holds view state only. Rules stay in `GarageService`: privacy acknowledgement before any write, transition-year confirmation, identity confirmation before adapter setup (cleared on any selection change), and support labels.
+- `GarageScreen` is one lazy list tagged `catalog`, so every seed is reachable by its ID for the smoke test. It shows owned vehicles (select, edit), an identity panel, the catalog (all seeds plus generic) and an inline editor. Electric entries show the Spring series note and the not-applicable powertrain label.
+- Strings are in EN and RO under `feature/garage/src/main/res`.
+- `app`: `AppGraph(context)` builds `GarageService(RoomGarageRepository(CoachDatabase.open), BundledCatalog)`. `CoachApp` routes the garage tab to `GarageScreen`. The old placeholder composable is removed.
+- Locks: `feature/garage/gradle.lockfile` written with `--write-locks` offline.
+- Compose UI tests: `app/src/androidTest/.../GarageUiTest.kt` covers seed reachability, unknown engine, cancel, privacy gate, restart, electric/Spring note, duplicate nicknames, and edit isolation. Compile-verified locally; they run only on the hosted emulator.
+- Local verification: `ktlintCheck architectureCheck :core:domain:test :core:application:test :data:vehiclecatalog:test :feature:garage:compileDebugKotlin :app:compileDebugKotlin --dependency-verification strict` passed. `:app:compileDebugAndroidTestKotlin` and `:feature:garage:lintDebug` passed. The Python policy tests passed (12).
+- Not covered: the locale-change test (strings exist in RO, but no UI test switches locale), the driver picker from the spec, and adapter setup (003.4). The editor doesn't yet include a driver consent step beyond the single privacy acknowledgement.
+- Status: 002.3 SOFTWARE_READY pending hosted CI for the new SHA, including the emulator run of `GarageUiTest`.

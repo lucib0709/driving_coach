@@ -1,0 +1,35 @@
+<resources>
+    <string name="garage_title">Garage</string>
+    <string name="your_vehicles">Your vehicles</string>
+    <string name="no_vehicles">No vehicle saved yet. Choose a model from the catalog below.</string>
+    <string name="add_vehicle">Add a vehicle</string>
+    <string name="catalog_note">Choosing a model opens its details. Signal support is verified on each vehicle, not from the label.</string>
+    <string name="selected">Selected</string>
+    <string name="edit">Edit</string>
+    <string name="engine_unknown">Engine unknown</string>
+    <string name="generic_name">Generic OBD-II</string>
+    <string name="unverified_profile">Unverified profile</string>
+    <string name="unknown_capability">Unknown capability: generic reads only, no manufacturer-specific signals</string>
+    <string name="inapplicable_powertrain">Electric: combustion-only signals do not apply</string>
+    <string name="spring_note">Series seed year, not a confirmed year for this car. Verify the model year, motor and battery variant, and ECU software.</string>
+    <string name="duplicate_nickname">Another vehicle already uses this nickname.</string>
+    <string name="identity_prompt">Confirm this is the car in front of you before connecting.</string>
+    <string name="identity_confirmed">Identity confirmed</string>
+    <string name="confirm_identity">Confirm this car</string>
+    <string name="adapter_setup">Continue to adapter setup</string>
+    <string name="adapter_unavailable">Adapter setup is not part of this build yet.</string>
+    <string name="catalog_unavailable">The vehicle catalog could not be verified.</string>
+    <string name="editor_title">Vehicle details</string>
+    <string name="field_market">Market (optional)</string>
+    <string name="field_generation">Generation (optional)</string>
+    <string name="field_year">Model year (optional)</string>
+    <string name="field_engine_code">Engine code (optional)</string>
+    <string name="field_nickname">Nickname (optional)</string>
+    <string name="year_invalid">Enter a four-digit year or leave it blank.</string>
+    <string name="privacy_consent">Details are stored only on this phone. Anyone who drives this car must agree to the shared-driver notice before trips are recorded.</string>
+    <string name="transition_confirm">The model year differs from the catalog year. Confirm this transition year.</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="privacy_required">Confirm the privacy and shared-driver notice to save.</string>
+    <string name="save_failed">This vehicle could not be saved.</string>
+</resources>

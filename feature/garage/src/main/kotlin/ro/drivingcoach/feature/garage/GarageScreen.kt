@@ -1,0 +1,367 @@
+package ro.drivingcoach.feature.garage
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ro.drivingcoach.core.application.SaveOutcome
+import ro.drivingcoach.core.application.SupportLabel
+import ro.drivingcoach.core.application.VehicleDraft
+import ro.drivingcoach.core.domain.Powertrain
+import ro.drivingcoach.core.domain.VehicleDefinition
+import ro.drivingcoach.core.domain.VehicleInstance
+
+// The whole garage is one lazy list tagged "catalog", so every seed can be reached by scrolling to its ID.
+@Composable
+fun GarageScreen(
+    store: GarageStore,
+    modifier: Modifier = Modifier,
+) {
+    val state by store.state.collectAsState()
+    var editingCatalogId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingVehicleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var transitionNeeded by rememberSaveable { mutableStateOf(false) }
+    var outcomeMessage by remember { mutableStateOf<Int?>(null) }
+    var adapterRequested by rememberSaveable { mutableStateOf(false) }
+
+    val garage = state.garage
+    val editingVehicle = garage?.vehicles?.firstOrNull { it.id.value == editingVehicleId }
+    val editingDefinition =
+        when {
+            editingVehicle != null -> state.catalog.firstOrNull { it.id == editingVehicle.catalogId }
+            editingCatalogId != null -> state.catalog.firstOrNull { it.id == editingCatalogId }
+            else -> null
+        }
+
+    LazyColumn(
+        modifier = modifier.testTag("catalog"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Heading(stringResource(R.string.garage_title)) }
+        when {
+            !state.loaded -> item { CircularProgressIndicator() }
+            state.catalogError -> item { Text(stringResource(R.string.catalog_unavailable)) }
+            garage != null -> {
+                item { SectionTitle(stringResource(R.string.your_vehicles)) }
+                if (garage.vehicles.isEmpty()) {
+                    item { Text(stringResource(R.string.no_vehicles)) }
+                }
+                val duplicates = store.duplicateNicknames(garage)
+                items(garage.vehicles, key = { "owned-${it.id.value}" }) { vehicle ->
+                    val definition = state.catalog.firstOrNull { it.id == vehicle.catalogId }
+                    OwnedCard(
+                        vehicle = vehicle,
+                        definition = definition,
+                        selected = garage.selection.vehicleId == vehicle.id,
+                        duplicate = vehicle.nickname?.lowercase()?.let { it in duplicates } == true,
+                        onSelect = { store.select(vehicle.id) },
+                        onEdit = {
+                            editingVehicleId = vehicle.id.value
+                            editingCatalogId = null
+                            transitionNeeded = false
+                            outcomeMessage = null
+                        },
+                    )
+                }
+                if (garage.selection.vehicleId != null) {
+                    item {
+                        IdentityPanel(
+                            confirmed = state.confirmedVehicle == garage.selection.vehicleId,
+                            ready = store.adapterSetupReady(),
+                            onConfirm = { store.confirmIdentity() },
+                            onAdapterSetup = { adapterRequested = true },
+                            requested = adapterRequested,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.loaded && !state.catalogError) {
+            item { SectionTitle(stringResource(R.string.add_vehicle)) }
+            item { Text(stringResource(R.string.catalog_note), style = MaterialTheme.typography.bodySmall) }
+            if (editingDefinition != null) {
+                item {
+                    VehicleEditor(
+                        definition = editingDefinition,
+                        existing = editingVehicle,
+                        needsTransition = transitionNeeded,
+                        message = outcomeMessage,
+                        onSave = { draft, privacy ->
+                            store.save(editingVehicle?.id, draft, privacy) { outcome ->
+                                when (outcome) {
+                                    is SaveOutcome.Saved -> {
+                                        editingVehicleId = null
+                                        editingCatalogId = null
+                                        transitionNeeded = false
+                                        outcomeMessage = null
+                                    }
+                                    is SaveOutcome.NeedsTransitionConfirmation -> {
+                                        transitionNeeded = true
+                                        outcomeMessage = null
+                                    }
+                                    is SaveOutcome.NeedsPrivacyConsent -> outcomeMessage = R.string.privacy_required
+                                    is SaveOutcome.Rejected -> outcomeMessage = R.string.save_failed
+                                }
+                            }
+                        },
+                        onCancel = {
+                            editingVehicleId = null
+                            editingCatalogId = null
+                            transitionNeeded = false
+                            outcomeMessage = null
+                        },
+                    )
+                }
+            }
+            items(state.catalog, key = { it.id }) { definition ->
+                CatalogCard(
+                    definition = definition,
+                    label = store.support(definition),
+                    onOpen = {
+                        editingCatalogId = definition.id
+                        editingVehicleId = null
+                        transitionNeeded = false
+                        outcomeMessage = null
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Heading(label: String) {
+    Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+}
+
+@Composable
+private fun SectionTitle(label: String) {
+    Text(label, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+private fun OwnedCard(
+    vehicle: VehicleInstance,
+    definition: VehicleDefinition?,
+    selected: Boolean,
+    duplicate: Boolean,
+    onSelect: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    Surface(
+        onClick = onSelect,
+        modifier = Modifier.fillMaxWidth().testTag("owned-${vehicle.id.value}"),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(vehicle.nickname ?: titleOf(definition), style = MaterialTheme.typography.titleMedium)
+            Text(
+                listOfNotNull(
+                    vehicle.modelYear?.toString(),
+                    vehicle.engineCode ?: stringResource(R.string.engine_unknown),
+                ).joinToString("  ·  "),
+            )
+            if (selected) Text(stringResource(R.string.selected), style = MaterialTheme.typography.labelMedium)
+            if (duplicate) Text(stringResource(R.string.duplicate_nickname), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("edit-${vehicle.id.value}")) {
+                Text(stringResource(R.string.edit))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogCard(
+    definition: VehicleDefinition,
+    label: SupportLabel,
+    onOpen: () -> Unit,
+) {
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth().testTag(definition.id),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(titleOf(definition), style = MaterialTheme.typography.titleMedium)
+            if (!definition.generic) {
+                Text(listOfNotNull(definition.year?.toString(), definition.engine).joinToString("  ·  "))
+            }
+            Text(supportText(label), style = MaterialTheme.typography.labelMedium)
+            if (definition.powertrain == Powertrain.ELECTRIC) {
+                Text(stringResource(R.string.spring_note), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityPanel(
+    confirmed: Boolean,
+    ready: Boolean,
+    requested: Boolean,
+    onConfirm: () -> Unit,
+    onAdapterSetup: () -> Unit,
+) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (confirmed) {
+            Text(stringResource(R.string.identity_confirmed), style = MaterialTheme.typography.labelLarge)
+        } else {
+            Text(stringResource(R.string.identity_prompt))
+            Button(onClick = onConfirm, modifier = Modifier.testTag("confirm-identity")) {
+                Text(stringResource(R.string.confirm_identity))
+            }
+        }
+        if (ready) {
+            OutlinedButton(onClick = onAdapterSetup, modifier = Modifier.testTag("adapter-setup")) {
+                Text(stringResource(R.string.adapter_setup))
+            }
+        }
+        if (requested) Text(stringResource(R.string.adapter_unavailable))
+    }
+}
+
+@Composable
+private fun VehicleEditor(
+    definition: VehicleDefinition,
+    existing: VehicleInstance?,
+    needsTransition: Boolean,
+    message: Int?,
+    onSave: (VehicleDraft, Boolean) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var market by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.market.orEmpty()) }
+    var generation by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.generation.orEmpty()) }
+    var year by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.modelYear?.toString().orEmpty()) }
+    var engineCode by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.engineCode.orEmpty()) }
+    var nickname by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.nickname.orEmpty()) }
+    var privacy by rememberSaveable { mutableStateOf(false) }
+    var transitionAck by rememberSaveable { mutableStateOf(false) }
+    val yearValue = year.trim()
+    val parsedYear = yearValue.toIntOrNull()
+    val yearValid = yearValue.isEmpty() || (parsedYear != null && parsedYear in 1886..2100)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("editor"),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(titleOf(definition), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.labelLarge)
+            OutlinedTextField(market, {
+                market = it
+            }, label = {
+                Text(
+                    stringResource(R.string.field_market),
+                )
+            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("market"))
+            OutlinedTextField(generation, {
+                generation = it
+            }, label = {
+                Text(
+                    stringResource(R.string.field_generation),
+                )
+            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("generation"))
+            OutlinedTextField(
+                year,
+                { year = it },
+                label = { Text(stringResource(R.string.field_year)) },
+                singleLine = true,
+                isError = !yearValid,
+                keyboardOptions =
+                    androidx.compose.foundation.text
+                        .KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().testTag("year"),
+            )
+            if (!yearValid) Text(stringResource(R.string.year_invalid), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(engineCode, {
+                engineCode = it
+            }, label = {
+                Text(stringResource(R.string.field_engine_code))
+            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("engine-code"))
+            OutlinedTextField(nickname, {
+                nickname = it
+            }, label = {
+                Text(
+                    stringResource(R.string.field_nickname),
+                )
+            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("nickname"))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = privacy, onCheckedChange = { privacy = it }, modifier = Modifier.testTag("privacy"))
+                Text(stringResource(R.string.privacy_consent), style = MaterialTheme.typography.bodySmall)
+            }
+            if (needsTransition) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = transitionAck, onCheckedChange = { transitionAck = it }, modifier = Modifier.testTag("transition"))
+                    Text(stringResource(R.string.transition_confirm), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            message?.let { Text(stringResource(it)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        onSave(
+                            VehicleDraft(
+                                catalogId = existing?.catalogId ?: definition.id,
+                                market = market,
+                                generation = generation,
+                                modelYear = parsedYear,
+                                engineCode = engineCode,
+                                nickname = nickname,
+                                transitionYearConfirmed = transitionAck,
+                            ),
+                            privacy,
+                        )
+                    },
+                    enabled = yearValid,
+                    modifier = Modifier.testTag("save"),
+                ) { Text(stringResource(R.string.save)) }
+                OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun titleOf(definition: VehicleDefinition?): String =
+    when {
+        definition == null -> stringResource(R.string.generic_name)
+        definition.generic -> stringResource(R.string.generic_name)
+        else -> listOfNotNull(definition.make, definition.model, definition.generation).joinToString(" ")
+    }
+
+@Composable
+private fun supportText(label: SupportLabel): String =
+    when (label) {
+        SupportLabel.UNVERIFIED_PROFILE -> stringResource(R.string.unverified_profile)
+        SupportLabel.UNKNOWN_CAPABILITY -> stringResource(R.string.unknown_capability)
+        SupportLabel.NOT_APPLICABLE_POWERTRAIN -> stringResource(R.string.inapplicable_powertrain)
+    }

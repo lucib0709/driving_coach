@@ -1,0 +1,35 @@
+<resources>
+    <string name="garage_title">Garaj</string>
+    <string name="your_vehicles">Vehiculele tale</string>
+    <string name="no_vehicles">Niciun vehicul salvat încă. Alege un model din catalogul de mai jos.</string>
+    <string name="add_vehicle">Adaugă un vehicul</string>
+    <string name="catalog_note">Alegerea unui model deschide detaliile lui. Suportul de semnale se verifică pe fiecare vehicul, nu după etichetă.</string>
+    <string name="selected">Selectat</string>
+    <string name="edit">Modifică</string>
+    <string name="engine_unknown">Motor necunoscut</string>
+    <string name="generic_name">OBD-II generic</string>
+    <string name="unverified_profile">Profil neverificat</string>
+    <string name="unknown_capability">Capabilitate necunoscută: doar citiri generice, fără semnale specifice producătorului</string>
+    <string name="inapplicable_powertrain">Electric: semnalele specifice arderii nu se aplică</string>
+    <string name="spring_note">An de referință al seriei, nu un an confirmat pentru această mașină. Verifică anul modelului, varianta motorului și bateriei și software-ul ECU.</string>
+    <string name="duplicate_nickname">Alt vehicul folosește deja această poreclă.</string>
+    <string name="identity_prompt">Confirmă că este mașina din fața ta înainte de conectare.</string>
+    <string name="identity_confirmed">Identitate confirmată</string>
+    <string name="confirm_identity">Confirmă această mașină</string>
+    <string name="adapter_setup">Continuă la configurarea adaptorului</string>
+    <string name="adapter_unavailable">Configurarea adaptorului nu face parte încă din această versiune.</string>
+    <string name="catalog_unavailable">Catalogul de vehicule nu a putut fi verificat.</string>
+    <string name="editor_title">Detalii vehicul</string>
+    <string name="field_market">Piață (opțional)</string>
+    <string name="field_generation">Generație (opțional)</string>
+    <string name="field_year">An model (opțional)</string>
+    <string name="field_engine_code">Cod motor (opțional)</string>
+    <string name="field_nickname">Poreclă (opțională)</string>
+    <string name="year_invalid">Introdu un an din patru cifre sau lasă câmpul gol.</string>
+    <string name="privacy_consent">Detaliile sunt stocate doar pe acest telefon. Oricine conduce această mașină trebuie să accepte notificarea pentru șoferii în comun înainte de înregistrarea curselor.</string>
+    <string name="transition_confirm">Anul modelului diferă de anul din catalog. Confirmă acest an de tranziție.</string>
+    <string name="save">Salvează</string>
+    <string name="cancel">Renunță</string>
+    <string name="privacy_required">Confirmă notificarea de confidențialitate și pentru șoferii în comun ca să salvezi.</string>
+    <string name="save_failed">Vehiculul nu a putut fi salvat.</string>
+</resources>
