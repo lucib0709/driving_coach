@@ -36,9 +36,13 @@ setup_command() {
 }
 setup_command pm path android
 setup_command wm dismiss-keyguard
-setup_command svc wifi disable
-setup_command svc data disable
-# Per-SIM settings names vary by Android version. Check actual connectivity instead.
+# Network switches differ across API levels (API 26 rejects some service calls), so each
+# variant is best-effort. The ConnectivityService check below is the only offline gate.
+for network_command in "svc wifi disable" "cmd wifi set-wifi-enabled disabled" \
+    "svc data disable" "settings put global airplane_mode_on 1"; do
+    # shellcheck disable=SC2086
+    timeout 20 adb shell $network_command || echo "Network command unavailable on this image: $network_command"
+done
 deadline=$((SECONDS + 60))
 while true; do
     network=$(adb shell dumpsys connectivity | grep -Ei 'active default network|mActiveDefaultNetwork' || true)
