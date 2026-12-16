@@ -228,3 +228,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Both emulators passed the offline gate. Scrolling to lazy-list rows now works: taps reach the catalog and editor. Remaining failures on both API 26 and API 36 were: text input without focus (`RequestFocus is defined`), a privacy message not scrolled into view, and saves that did not close the editor (`unknownEngine…` timeout, `cancel…` assertion).
 - Fix (test-side): click each text field before typing; scroll to and wait for the privacy message; give the cancel assertion a message.
 - Open question: the save path did not close the editor on the emulator. The storage path reads correctly, so the next run must show whether the cause is the UI state or a repository exception. The store maps any exception to "could not be saved", which hides the cause.
+
+## B22 · 002.3 hosted run 49920062456 · 2026-12-17
+
+- `checks` passed; both emulators passed the offline gate and ran 17 tests on API 26 and API 36.
+- Root cause of the button failures: the editor was one tall lazy item. Scrolling brought the whole item into view, so the save, cancel and privacy controls sat below the visible list area. The text-input failure (`RequestFocus is defined`) came from the test tag sitting on a field container without merged semantics.
+- Fix (software only, not yet hosted-verified): the editor is now split into separate lazy items with keys, and its draft state is held in one `DraftFields` object. Field containers use `semantics(mergeDescendants = true)` so the tagged node accepts focus and text input. The test helper uses `performClick()` then `performTextInput()`.
+- Still open: whether the save path closes the editor on the emulator. The next hosted run decides this.

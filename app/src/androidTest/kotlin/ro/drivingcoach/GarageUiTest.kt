@@ -146,7 +146,7 @@ class GarageUiTest {
         tag: String,
         text: String,
     ) {
-        // Text input needs focus, so the field is clicked before typing.
+        // The field container merges its text node, so the tag resolves to an editable node.
         compose
             .onNodeWithTag("catalog")
             .performScrollToNode(hasTestTag(tag))

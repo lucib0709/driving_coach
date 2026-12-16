@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +61,8 @@ fun GarageScreen(
             else -> null
         }
 
+    val draft = remember(editingVehicleId, editingCatalogId) { DraftFields(editingVehicle) }
+
     LazyColumn(
         modifier = modifier.testTag("catalog"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -107,38 +111,37 @@ fun GarageScreen(
             item { SectionTitle(stringResource(R.string.add_vehicle)) }
             item { Text(stringResource(R.string.catalog_note), style = MaterialTheme.typography.bodySmall) }
             if (editingDefinition != null) {
-                item(key = "editor") {
-                    VehicleEditor(
-                        definition = editingDefinition,
-                        existing = editingVehicle,
-                        needsTransition = transitionNeeded,
-                        message = outcomeMessage,
-                        onSave = { draft, privacy ->
-                            store.save(editingVehicle?.id, draft, privacy) { outcome ->
-                                when (outcome) {
-                                    is SaveOutcome.Saved -> {
-                                        editingVehicleId = null
-                                        editingCatalogId = null
-                                        transitionNeeded = false
-                                        outcomeMessage = null
-                                    }
-                                    is SaveOutcome.NeedsTransitionConfirmation -> {
-                                        transitionNeeded = true
-                                        outcomeMessage = null
-                                    }
-                                    is SaveOutcome.NeedsPrivacyConsent -> outcomeMessage = R.string.privacy_required
-                                    is SaveOutcome.Rejected -> outcomeMessage = R.string.save_failed
+                vehicleEditor(
+                    definition = editingDefinition,
+                    existing = editingVehicle,
+                    draft = draft,
+                    needsTransition = transitionNeeded,
+                    message = outcomeMessage,
+                    onSave = { vehicleDraft, privacy ->
+                        store.save(editingVehicle?.id, vehicleDraft, privacy) { outcome ->
+                            when (outcome) {
+                                is SaveOutcome.Saved -> {
+                                    editingVehicleId = null
+                                    editingCatalogId = null
+                                    transitionNeeded = false
+                                    outcomeMessage = null
                                 }
+                                is SaveOutcome.NeedsTransitionConfirmation -> {
+                                    transitionNeeded = true
+                                    outcomeMessage = null
+                                }
+                                is SaveOutcome.NeedsPrivacyConsent -> outcomeMessage = R.string.privacy_required
+                                is SaveOutcome.Rejected -> outcomeMessage = R.string.save_failed
                             }
-                        },
-                        onCancel = {
-                            editingVehicleId = null
-                            editingCatalogId = null
-                            transitionNeeded = false
-                            outcomeMessage = null
-                        },
-                    )
-                }
+                        }
+                    },
+                    onCancel = {
+                        editingVehicleId = null
+                        editingCatalogId = null
+                        transitionNeeded = false
+                        outcomeMessage = null
+                    },
+                )
             }
             items(state.catalog, key = { it.id }) { definition ->
                 CatalogCard(
@@ -248,104 +251,125 @@ private fun IdentityPanel(
     }
 }
 
-@Composable
-private fun VehicleEditor(
+// Editor fields are hoisted so the save action reads every value, while each control is its own lazy item.
+// A single tall item would put the save and cancel buttons outside the visible list area.
+class DraftFields(
+    existing: VehicleInstance?,
+) {
+    var market by mutableStateOf(existing?.market.orEmpty())
+    var generation by mutableStateOf(existing?.generation.orEmpty())
+    var year by mutableStateOf(existing?.modelYear?.toString().orEmpty())
+    var engineCode by mutableStateOf(existing?.engineCode.orEmpty())
+    var nickname by mutableStateOf(existing?.nickname.orEmpty())
+    var privacy by mutableStateOf(false)
+    var transitionAck by mutableStateOf(false)
+}
+
+private fun LazyListScope.vehicleEditor(
     definition: VehicleDefinition,
     existing: VehicleInstance?,
+    draft: DraftFields,
     needsTransition: Boolean,
     message: Int?,
     onSave: (VehicleDraft, Boolean) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var market by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.market.orEmpty()) }
-    var generation by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.generation.orEmpty()) }
-    var year by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.modelYear?.toString().orEmpty()) }
-    var engineCode by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.engineCode.orEmpty()) }
-    var nickname by rememberSaveable(existing?.id?.value) { mutableStateOf(existing?.nickname.orEmpty()) }
-    var privacy by rememberSaveable { mutableStateOf(false) }
-    var transitionAck by rememberSaveable { mutableStateOf(false) }
-    val yearValue = year.trim()
-    val parsedYear = yearValue.toIntOrNull()
-    val yearValid = yearValue.isEmpty() || (parsedYear != null && parsedYear in 1886..2100)
-
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag("editor"),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titleOf(definition), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.labelLarge)
-            OutlinedTextField(market, {
-                market = it
-            }, label = {
-                Text(
-                    stringResource(R.string.field_market),
-                )
-            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("market"))
-            OutlinedTextField(generation, {
-                generation = it
-            }, label = {
-                Text(
-                    stringResource(R.string.field_generation),
-                )
-            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("generation"))
+    item(key = "editor-title") {
+        Text(titleOf(definition), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.labelLarge)
+    }
+    item(key = "editor-market") {
+        OutlinedTextField(draft.market, {
+            draft.market = it
+        }, label = {
+            Text(stringResource(R.string.field_market))
+        }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("market").semantics(mergeDescendants = true) {})
+    }
+    item(key = "editor-generation") {
+        OutlinedTextField(draft.generation, {
+            draft.generation = it
+        }, label = {
+            Text(
+                stringResource(R.string.field_generation),
+            )
+        }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("generation").semantics(mergeDescendants = true) {})
+    }
+    item(key = "editor-year") {
+        val parsedYear = draft.year.trim().toIntOrNull()
+        val yearValid = draft.year.trim().isEmpty() || (parsedYear != null && parsedYear in 1886..2100)
+        Column {
             OutlinedTextField(
-                year,
-                { year = it },
+                draft.year,
+                { draft.year = it },
                 label = { Text(stringResource(R.string.field_year)) },
                 singleLine = true,
                 isError = !yearValid,
-                keyboardOptions =
-                    androidx.compose.foundation.text
-                        .KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth().testTag("year"),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().testTag("year").semantics(mergeDescendants = true) {},
             )
             if (!yearValid) Text(stringResource(R.string.year_invalid), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(engineCode, {
-                engineCode = it
-            }, label = {
-                Text(stringResource(R.string.field_engine_code))
-            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("engine-code"))
-            OutlinedTextField(nickname, {
-                nickname = it
-            }, label = {
-                Text(
-                    stringResource(R.string.field_nickname),
-                )
-            }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("nickname"))
+        }
+    }
+    item(key = "editor-engine") {
+        OutlinedTextField(draft.engineCode, {
+            draft.engineCode = it
+        }, label = {
+            Text(stringResource(R.string.field_engine_code))
+        }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("engine-code").semantics(mergeDescendants = true) {})
+    }
+    item(key = "editor-nickname") {
+        OutlinedTextField(draft.nickname, {
+            draft.nickname = it
+        }, label = {
+            Text(
+                stringResource(R.string.field_nickname),
+            )
+        }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("nickname").semantics(mergeDescendants = true) {})
+    }
+    item(key = "editor-privacy") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = draft.privacy, onCheckedChange = { draft.privacy = it }, modifier = Modifier.testTag("privacy"))
+            Text(stringResource(R.string.privacy_consent), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (needsTransition) {
+        item(key = "editor-transition") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = privacy, onCheckedChange = { privacy = it }, modifier = Modifier.testTag("privacy"))
-                Text(stringResource(R.string.privacy_consent), style = MaterialTheme.typography.bodySmall)
+                Checkbox(
+                    checked = draft.transitionAck,
+                    onCheckedChange = { draft.transitionAck = it },
+                    modifier = Modifier.testTag("transition"),
+                )
+                Text(stringResource(R.string.transition_confirm), style = MaterialTheme.typography.bodySmall)
             }
-            if (needsTransition) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = transitionAck, onCheckedChange = { transitionAck = it }, modifier = Modifier.testTag("transition"))
-                    Text(stringResource(R.string.transition_confirm), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            message?.let { Text(stringResource(it)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        onSave(
-                            VehicleDraft(
-                                catalogId = existing?.catalogId ?: definition.id,
-                                market = market,
-                                generation = generation,
-                                modelYear = parsedYear,
-                                engineCode = engineCode,
-                                nickname = nickname,
-                                transitionYearConfirmed = transitionAck,
-                            ),
-                            privacy,
-                        )
-                    },
-                    enabled = yearValid,
-                    modifier = Modifier.testTag("save"),
-                ) { Text(stringResource(R.string.save)) }
-                OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
-            }
+        }
+    }
+    message?.let { resId ->
+        item(key = "editor-message") { Text(stringResource(resId)) }
+    }
+    item(key = "editor-actions") {
+        val parsedYear = draft.year.trim().toIntOrNull()
+        val yearValid = draft.year.trim().isEmpty() || (parsedYear != null && parsedYear in 1886..2100)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    onSave(
+                        VehicleDraft(
+                            catalogId = existing?.catalogId ?: definition.id,
+                            market = draft.market,
+                            generation = draft.generation,
+                            modelYear = parsedYear,
+                            engineCode = draft.engineCode,
+                            nickname = draft.nickname,
+                            transitionYearConfirmed = draft.transitionAck,
+                        ),
+                        draft.privacy,
+                    )
+                },
+                enabled = yearValid,
+                modifier = Modifier.testTag("save"),
+            ) { Text(stringResource(R.string.save)) }
+            OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
