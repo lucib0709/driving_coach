@@ -1,6 +1,6 @@
 # Driving Coach
 
-Status: specification draft v0.4 | 2026-12-16
+Status: specification draft v0.5 | 2026-12-16
 
 Native Android driving coach using read-only OBD-II and phone sensors to explain driving patterns, efficiency and vehicle health. **V1 is a single self-contained APK, entirely local and offline.** No server, backend, cloud, account, login, telemetry uploads, or runtime Internet dependency. All data, vehicle profiles, rules, analytics and reports reside on the device. This repository contains specifications, not an implemented APK.
 
@@ -20,6 +20,14 @@ Native Android driving coach using read-only OBD-II and phone sensors to explain
 | [Enhanced OBD](docs/10-enhanced-obd.md) | Capability levels and VAG/EV validation roadmap |
 | [Vehicle profile schema](vehicle-profiles/profile.schema.json) | Machine-readable starter profiles |
 | [Analytics configuration](config/analytics-v1.json) | Experimental versioned defaults |
+
+## Implementation workflow
+
+- [AGENTS.md](AGENTS.md): mandatory agent and engineering rules.
+- [PLANS.md](PLANS.md): full roadmap and execution contract.
+- [Coding standards](docs/11-coding-standards.md) and [UI design system](docs/12-ui-design-system.md).
+- [Seed task backlog](tasks/README.md): 13 ordered tasks, expandable in master planning.
+- [Master planning prompt](prompts/01-master-plan.md) then [execution prompt](prompts/02-execute-plan.md). The master plan must be reviewed before production implementation.
 
 ## Principles
 
