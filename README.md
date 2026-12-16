@@ -1,0 +1,33 @@
+# Driving Coach
+
+Status: specification draft v0.2 | 2026-12-16
+
+Native Android driving coach using read-only OBD-II and phone sensors to explain driving patterns, efficiency and vehicle health. **V1 is a single self-contained APK, entirely local and offline.** No server, backend, cloud, account, login, telemetry uploads, or runtime Internet dependency. All data, vehicle profiles, rules, analytics and reports reside on the device. This repository contains specifications, not an implemented APK.
+
+## Documentation
+
+| File | Purpose |
+|---|---|
+| [Product](docs/01-product.md) | Vision, scope, features and user flows |
+| [Vehicle profiles](docs/02-vehicle-profiles.md) | Vehicle selection, capability discovery and adapters |
+| [Telemetry](docs/03-telemetry.md) | Signals, collection, calibration and session lifecycle |
+| [Analytics](docs/04-driving-analytics.md) | Detection rules, scoring and feedback |
+| [Architecture](docs/05-architecture.md) | Android architecture, storage and privacy |
+| [Delivery and testing](docs/06-delivery-and-testing.md) | Vertical slices and acceptance criteria |
+| [Decisions and references](docs/07-references-and-decisions.md) | ADRs, assumptions, sources |
+| [Vehicle profile schema](vehicle-profiles/profile.schema.json) | Machine-readable starter profiles |
+| [Analytics configuration](config/analytics-v1.json) | Experimental versioned defaults |
+
+## Principles
+
+- Vehicle selection identifies candidate signals; actual capability discovery enables features.
+- Missing data is never zero and must not penalize the driver.
+- Detect observable patterns, not mental states or fault. Necessary emergency braking is not bad driving.
+- Fuse calibrated phone IMU, OBD and optional GNSS with explicit confidence.
+- Strictly read-only vehicle access; no coding, actuator control, DTC clearing, security bypass or arbitrary requests.
+- No interaction required while driving; retrospective coaching.
+- No runtime network permission for the Bluetooth-only MVP. No cloud backup of sensitive records. Explicit local exports only.
+- Profile and rule updates ship with APK releases; optional offline map data can be evaluated after MVP.
+
+Engineering documentation is in English; Romanian and English are proposed UI languages. The initial adapter is ELM-compatible Bluetooth Classic. OBDeleven is research only pending an authorized integration.
+
