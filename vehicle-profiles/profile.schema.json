@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VehicleProfileSeed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "make",
+    "model",
+    "generation",
+    "modelYear",
+    "powertrain",
+    "engine",
+    "engineCode",
+    "transmission",
+    "verification",
+    "standardDiscovery",
+    "verifiedOemSignals"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "make": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "generation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "modelYear": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "powertrain": {
+      "enum": [
+        "diesel",
+        "petrol",
+        "hybrid",
+        "electric",
+        "unknown"
+      ]
+    },
+    "engine": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "engineCode": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "transmission": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verification": {
+      "enum": [
+        "unverified",
+        "generic",
+        "verified"
+      ]
+    },
+    "standardDiscovery": {
+      "type": "boolean"
+    },
+    "verifiedOemSignals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.-]+$"
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

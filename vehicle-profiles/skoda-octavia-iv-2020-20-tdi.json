@@ -1,0 +1,16 @@
+{
+  "id": "skoda-octavia-iv-2020-20-tdi",
+  "version": 1,
+  "make": "Skoda",
+  "model": "Octavia",
+  "generation": "IV",
+  "modelYear": 2020,
+  "powertrain": "diesel",
+  "engine": "2.0 TDI",
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": [],
+  "notes": "Runtime discovery required. No proprietary PID support asserted."
+}

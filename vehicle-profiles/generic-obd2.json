@@ -1,0 +1,16 @@
+{
+  "id": "generic-obd2",
+  "version": 1,
+  "make": "Generic",
+  "model": "OBD-II",
+  "generation": null,
+  "modelYear": null,
+  "powertrain": "unknown",
+  "engine": null,
+  "engineCode": null,
+  "transmission": null,
+  "verification": "generic",
+  "standardDiscovery": true,
+  "verifiedOemSignals": [],
+  "notes": "Runtime discovery required. No proprietary PID support asserted."
+}

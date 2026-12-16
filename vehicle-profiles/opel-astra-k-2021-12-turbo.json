@@ -1,0 +1,16 @@
+{
+  "id": "opel-astra-k-2021-12-turbo",
+  "version": 1,
+  "make": "Opel",
+  "model": "Astra",
+  "generation": "K",
+  "modelYear": 2021,
+  "powertrain": "petrol",
+  "engine": "1.2 Turbo",
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": [],
+  "notes": "Runtime discovery required. No proprietary PID support asserted."
+}

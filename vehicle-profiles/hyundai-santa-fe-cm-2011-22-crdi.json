@@ -1,0 +1,16 @@
+{
+  "id": "hyundai-santa-fe-cm-2011-22-crdi",
+  "version": 1,
+  "make": "Hyundai",
+  "model": "Santa Fe",
+  "generation": "CM",
+  "modelYear": 2011,
+  "powertrain": "diesel",
+  "engine": "2.2 CRDi",
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": [],
+  "notes": "Runtime discovery required. No proprietary PID support asserted."
+}

@@ -1,0 +1,76 @@
+{
+  "version": "0.1.0",
+  "status": "experimental",
+  "units": {
+    "acceleration": "m/s²",
+    "speed": "km/h",
+    "duration": "s",
+    "distance": "km"
+  },
+  "quality": {
+    "imuMinHz": 20,
+    "imuMaxGapSeconds": 0.25,
+    "speedMinHz": 2,
+    "speedMaxGapSeconds": 1,
+    "scoreMinEligibleKm": 5,
+    "scoreMinMovingTimeCoverage": 0.8
+  },
+  "eventMergeGapSeconds": 0.5,
+  "eventRearmSeconds": 1,
+  "rules": {
+    "E01": {
+      "maxAcceleration": -3,
+      "minDuration": 0.5,
+      "minOnsetSpeed": 10,
+      "highIntensityMaxAcceleration": -4.5,
+      "releaseAcceleration": -2
+    },
+    "E02": {
+      "minAcceleration": 2.5,
+      "minDuration": 0.7,
+      "minPeakSpeed": 10,
+      "releaseAcceleration": 1.5
+    },
+    "E03": {
+      "minAcceleration": 1.5,
+      "minAccelerationDuration": 0.7,
+      "minSpeedGain": 5,
+      "maxTransitionGap": 5,
+      "maxDeceleration": -2,
+      "minDecelerationDuration": 0.5,
+      "minSpeedLoss": 5
+    },
+    "E04": {
+      "minAbsLateralAcceleration": 3,
+      "minDuration": 0.7,
+      "minSpeed": 15,
+      "releaseAbsLateralAcceleration": 2
+    },
+    "E05": {
+      "minCycles": 3,
+      "minSpeedSwing": 8,
+      "windowSeconds": 60
+    },
+    "E10": {
+      "minEvents": 3,
+      "windowSeconds": 300
+    }
+  },
+  "score": {
+    "distanceNormalizationKm": 10,
+    "penaltyMultiplier": 5,
+    "smoothness": {
+      "E01": 1,
+      "E02": 1,
+      "E04": 1
+    },
+    "anticipation": {
+      "E03": 2,
+      "E05": 1
+    },
+    "overallWeights": {
+      "smoothness": 0.6,
+      "anticipation": 0.4
+    }
+  }
+}
