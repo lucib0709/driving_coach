@@ -221,3 +221,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - `emulator (26)` and `emulator (36)` passed the offline gate and ran 17 tests. Six `GarageUiTest` cases failed on both API levels: the garage is one lazy list, so off-screen rows and editor fields were not composed when the test tapped them. The fix scrolls the `catalog` list to each node first, and the editor item has a stable key.
 - `SmokeTest` and `GarageRepositoryTest` were not affected by this run's failures; the remaining failures are the six above.
 - The fix is compile-verified locally only; the next hosted run decides whether 002.3 is verified.
+
+## B21 · 002.3 hosted run 49916183842 · 2026-12-17
+
+- `checks` passed on this run, so the earlier plugin-marker failure was transient.
+- Both emulators passed the offline gate. Scrolling to lazy-list rows now works: taps reach the catalog and editor. Remaining failures on both API 26 and API 36 were: text input without focus (`RequestFocus is defined`), a privacy message not scrolled into view, and saves that did not close the editor (`unknownEngine…` timeout, `cancel…` assertion).
+- Fix (test-side): click each text field before typing; scroll to and wait for the privacy message; give the cancel assertion a message.
+- Open question: the save path did not close the editor on the emulator. The storage path reads correctly, so the next run must show whether the cause is the UI state or a repository exception. The store maps any exception to "could not be saved", which hides the cause.

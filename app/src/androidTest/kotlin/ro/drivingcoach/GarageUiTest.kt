@@ -68,7 +68,7 @@ class GarageUiTest {
     fun cancelingTheEditorSavesNothing() {
         tap("generic-obd2")
         tap("cancel")
-        assertFalse(exists(hasTestTag("editor")))
+        assertFalse("editor still open after cancel", exists(hasTestTag("editor")))
         assertEquals(0, owned().size)
     }
 
@@ -77,7 +77,12 @@ class GarageUiTest {
         tap("generic-obd2")
         tap("save")
         compose.onNodeWithTag("editor").assertIsDisplayed()
-        compose.onNodeWithText("Confirm the privacy", substring = true).assertIsDisplayed()
+        // The save outcome is delivered asynchronously, so wait for the message before asserting it.
+        compose.waitUntil(10_000) { exists(hasText("Confirm the privacy", substring = true)) }
+        compose
+            .onNodeWithTag("catalog")
+            .performScrollToNode(hasText("Confirm the privacy", substring = true))
+            .assertIsDisplayed()
         assertEquals(0, owned().size)
     }
 
@@ -141,7 +146,12 @@ class GarageUiTest {
         tag: String,
         text: String,
     ) {
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag)).performTextInput(text)
+        // Text input needs focus, so the field is clicked before typing.
+        compose
+            .onNodeWithTag("catalog")
+            .performScrollToNode(hasTestTag(tag))
+            .performClick()
+            .performTextInput(text)
     }
 
     private fun owned(): List<String> =
