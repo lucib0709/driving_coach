@@ -27,3 +27,6 @@ State format per task: NOT_STARTED / IN_PROGRESS / SOFTWARE_READY / BLOCKED / FI
 ## Prompts
 - prompts/01-master-plan.md — plan entire product, no implementation.
 - prompts/02-execute-plan.md — execute approved plan, resume as needed.
+
+## CI-only execution decision
+GitHub Actions is sufficient for all build-tool-dependent verification; plan no owner-side JDK/SDK/Gradle/ADB setup. The execution agent needs authorized repository write access and access to Actions runs/logs; if absent, record a blocker. Build and validate on hosted runners, produce APK artifacts, and document phone-only sideloading/manual hardware tests. Use unsigned or ephemeral debug artifacts for untrusted PR validation only as appropriate; distinguish these from persistently signed installable test builds. Task 001 must deliver usable CI and the signing design, task 011 verify stable-key updates preserving local data. See docs/13-ci-only-build.md.

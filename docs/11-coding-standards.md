@@ -11,3 +11,6 @@ Versioned JSON profile/schema/rule validation, offline bundled assets from repos
 Pure JVM unit and replay fixtures first; exact time/units, edge cases, timeouts, fragmentation, malformed/multiple ECU responses, capability discovery, missingness, deterministic scores, cancellation, storage failures and invalid gaps. Fake transport must exercise the same policy/decoder path as real transport. Integration tests for Room, foreground service, UI/permissions and export; hardware evidence separate. Tests should verify behavior, not mock implementation details. Use documented synthetic fixtures or consented anonymized data only. No dangerous driving tests.
 ## PR/commit review
 Small coherent changes, explicit task ID, relevant tests and actual results, architecture boundary check, safety/privacy review, no new permissions without ADR, no unexplained dependencies. Update implementation state and spec when a reviewed decision changes it. Never conceal test failures or claim physical validation.
+
+## Hosted CI is authoritative
+Local build tooling is optional for the owner. CI provisions pinned compatible versions; every relevant check runs on GitHub Actions. Separate untrusted PR checks from trusted signing job, use minimal token permissions and pinned action SHAs, avoid exposing secrets, keep APK artifacts versioned and temporary. See docs/13-ci-only-build.md.

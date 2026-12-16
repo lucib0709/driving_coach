@@ -33,3 +33,6 @@ Field candidates Hyundai Santa Fe CM 2011 2.2 CRDi, Opel Astra K 2021 1.2 Turbo,
 
 ## EV acceptance candidates
 Spring profile is selectable; no ICE idle/RPM/fuel-rate/cold-engine penalties for an electric vehicle. Missing BMS signals are unknown, not zero. Replay propulsion and regenerative braking with documented sign convention; friction braking cannot be inferred from deceleration alone. Enable EV consumption, SOC and charging metrics only with verified data and sufficient coverage. Test limited OBD availability without fake values. These are future implementation tests, not measured compatibility.
+
+## CI-only build acceptance
+Owner needs only browser access to GitHub and an Android phone. Task 001 configures hosted CI, workflow dispatch, checks and debug APK artifact; verify a real successful run. Add a separately gated trusted-branch signing job using owner-managed secrets when provisioned. Artifact includes commit/version and checksum; no sensitive logs. Verify APK install from phone and update signed with same certificate preserving Room data. Record physical tests via in-app diagnostics/export, not mandatory ADB. Do not claim APK generation until workflow actually succeeds.
