@@ -27,3 +27,6 @@ No authentication bypass, arbitrary OEM probing or unsupported protocol assumpti
 EV and OBDonUDS may lack legacy signals; show limited mode. Phone-only mode must have separate capability snapshot.
 ## Catalog
 Bundle schema and starter profiles with APK. Examples are unverified catalog seeds; exact ECU/engine/gearbox must be confirmed. No downloaded catalog required. Updates only via APK in V1. Code-owned decoder registry and read allowlist; reject invalid profiles. Preserve historical revisions.
+
+## VAG starter catalog
+Skoda Octavia II (2008), Volkswagen Golf V (2009), Skoda Octavia IV (2020), Volkswagen Golf VIII (2020). Year is a seed selection value, not proof of model year, engine or ECU; in transition years (e.g. Golf V/VI and Golf VII/VIII) confirm actual generation. No shared ECU identifiers assumed. Older VAG and newer MQB-family variants may use different diagnostic protocols, ECU addresses, identifiers and access policies. Select actual engine code, gearbox, market and ECU part/software ID where known. Generic fallback always available if supported. Developer Mode can validate known candidates; a successful response alone does not verify semantics. See docs/08-developer-mode.md and docs/10-enhanced-obd.md.

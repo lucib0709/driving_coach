@@ -1,0 +1,16 @@
+{
+  "id": "volkswagen-golf-v-2009",
+  "version": 1,
+  "make": "Volkswagen",
+  "model": "Golf",
+  "generation": "V",
+  "modelYear": 2009,
+  "powertrain": "unknown",
+  "engine": null,
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": [],
+  "notes": "User-requested catalog seed. Confirm generation, actual model year, engine, market, gearbox and ECU variant; runtime discovery required. No proprietary PID support asserted."
+}

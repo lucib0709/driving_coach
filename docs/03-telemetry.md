@@ -29,3 +29,6 @@ IDLE → CONNECTING → READY → RECORDING ↔ DEGRADED → FINALIZING → COMP
 Manual parked start/end in MVP; user-started foreground service, UI independent. Continue with valid remaining sources on disconnect; mark gaps. Checkpoint periodically; recover after process termination without fabricated data. Never reconnect silently to another car. Stop polling at trip end; warn about dongle battery drain.
 ## Quality gates (experimental)
 IMU calibrated >=20 Hz, gap <=250 ms; speed-derived events >=2 Hz, gap <=1 s and stable estimates. Low-rate speed useful for summaries only. Record source, confidence, evidence, rule version and coverage; insufficient data means unassessed.
+
+## Background capture (P0)
+The recording service owns the single polling loop, IMU/GNSS registration, fusion, detector and checkpoint writers independently of Activity/ViewModel lifecycle. Screen-off and navigation/music use must not stop them. Track per-source last sample, actual Hz, timeout/gap counters and battery/thermal status; no event spans an invalid gap. After adapter loss, use bounded backoff (candidate 1/2/4/8/15/30 s with jitter) while trip remains active; confirm same adapter and compatible vehicle identity, rediscover critical signals, reset detectors and mark gap. If identity cannot be verified sufficiently, require parked confirmation. See 09-background-recording.md.

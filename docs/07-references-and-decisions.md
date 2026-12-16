@@ -19,3 +19,17 @@ Exact dongle and Android device; engine/ECU/market/gearbox; BLE support; offline
 - https://obdeleven.com/obdeleven-vs-bimmercode
 - https://obdeleven.com/en/obdeleven-explained-complete-buying-guide
 References do not validate proprietary PID support or detection thresholds. No SDK implementation or legal audit yet.
+
+## v0.3 decisions
+- ADR-09 Background and screen-off capture required in MVP (accepted); start from visible app while parked, foreground service, ongoing notification, bounded CPU wake strategy and explicit gap handling. Auto-start of new trips remains later.
+- ADR-10 Opt-in stationary Developer Mode required (accepted); typed allowlisted reads and local replay/drafts only. No raw terminal, arbitrary scanning, authentication bypass or ECU changes.
+- ADR-11 Three capability levels (proposed); phone-only is P1, standard OBD is MVP, enhanced OBD engine and verified OEM data incremental; OBDLink/ELM-compatible adapters before proprietary OBDeleven.
+- ADR-12 VAG seeds Octavia II 2008, Golf V 2009 and Golf VIII 2020 (accepted); engine/gearbox/ECU unspecified, no invented identifiers.
+## Additional official Android references
+- https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview
+- https://developer.android.com/reference/android/hardware/SensorManager
+- https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+- https://developer.android.com/develop/background-work/background-tasks/awake
+- https://developer.android.com/about/versions/14/changes/fgs-types-required
+- https://www.obdlink.com/developers/
+Implementation and vehicle testing remain pending.

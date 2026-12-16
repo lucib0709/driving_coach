@@ -1,0 +1,16 @@
+{
+  "id": "skoda-octavia-ii-2008",
+  "version": 1,
+  "make": "Skoda",
+  "model": "Octavia",
+  "generation": "II",
+  "modelYear": 2008,
+  "powertrain": "unknown",
+  "engine": null,
+  "engineCode": null,
+  "transmission": null,
+  "verification": "unverified",
+  "standardDiscovery": true,
+  "verifiedOemSignals": [],
+  "notes": "User-requested catalog seed. Confirm generation, actual model year, engine, market, gearbox and ECU variant; runtime discovery required. No proprietary PID support asserted."
+}
