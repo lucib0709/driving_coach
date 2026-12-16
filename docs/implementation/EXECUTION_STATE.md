@@ -171,3 +171,9 @@ Session scope: continue the backlog in dependency order, software-only where har
 - 003.3 software: `StandardSignals` decodes SPEED, RPM, LOAD and COOLANT with length and range checks, `SupportBitmap` follows only advertised continuations, `PollScheduler` keeps one request in flight with distinct unsupported, timeout, invalid and bus-anomaly effects. `config/polling-v1.json` is a proposed table. 21 tests pass. Spring and ICE scheduling, measured rates and H2 field validation are pending.
 - 004.1 software gate: `ParkedGate` denies by default. It needs explicit parked confirmation, 5 s of fresh zero speed at ≥2 Hz, and IMU stillness below a calibration limit that must be supplied. `ProbeBudget` enforces 30 probes or 60 s, one per second, and abort after three errors. 7 tests pass. The stationarity calibration and H2/H3 field evidence remain pending.
 - Status: 002.1, 003.1, 003.2, 005.2, 007.1, 007.2, 007.3, 008.1, 008.2, 008.3 are SOFTWARE_READY pending hosted CI. 003.3 and 004.1 are IN_PROGRESS with physical gates. Everything from 002.2 onward that needs Room, Compose, a foreground service or sensors is NOT_STARTED.
+
+## B15 · Hosted green on aba1f7e · 2026-12-16
+
+Run [49891142577](https://github.com/lucib0709/driving_coach/actions/runs/49891142577) passed checks, build, emulator API 26 and API 36 offline instrumentation, and verify-download. Runs for 0820365 and 083b107 were cancelled because newer pushes superseded them, not because they failed.
+
+Next unblocked software work, in order: 002.2 (Room garage with migrations and backup exclusion, needs Room/KSP verification metadata and CI instrumentation), 002.3 (Compose garage UI), 003.4 (Classic SPP platform adapter, needs H1/H2), 005.1 (raw telemetry journal in Room), 006.1 (calibration math, synthetic), 007.4 (event evidence persistence), 009.2 (history queries), 010.2 (settings and retention). Physical gates H1–H10 remain open and are not claimed.
