@@ -102,11 +102,11 @@ class GarageRepositoryTest {
             assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.select(car.id, "driver-new-03", null, 1) } }
             repo.saveDriver(driver("driver-ana-01", "Ana"))
             repo.select(car.id, "driver-ana-01", null, 2)
-            repo.revokeConsent("driver-ana-01", 3)
+            repo.revokeConsent("driver-ana-01", 30)
             val snapshot = repo.snapshot()
             assertNull(snapshot.selection.driverId)
             assertEquals(car.id, snapshot.selection.vehicleId)
-            assertTrue(snapshot.drivers.single { it.id == "driver-ana-01" }.revokedAtMillis == 3L)
+            assertTrue(snapshot.drivers.single { it.id == "driver-ana-01" }.revokedAtMillis == 30L)
             assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.select(car.id, "driver-ana-01", null, 4) } }
             Unit
         }
