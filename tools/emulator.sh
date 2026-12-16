@@ -46,8 +46,7 @@ timeout 20 adb shell svc data disable || echo "svc data disable unavailable on t
 deadline=$((SECONDS + 90))
 while true; do
     network=$(adb shell dumpsys connectivity | grep -Ei 'active default network|mActiveDefaultNetwork' || true)
-    if grep -Eiq '(active default network|mActiveDefaultNetwork)[:= ]+(none|null|-1)' <<< "$network" \
-        || ! grep -Eq '[0-9]' <<< "$network"; then
+    if grep -Eiq '(active default network|mActiveDefaultNetwork)[:= ]+(none|null|-1)' <<< "$network"; then
         break
     fi
     if (( SECONDS >= deadline )); then
