@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -65,16 +66,16 @@ class GarageUiTest {
 
     @Test
     fun cancelingTheEditorSavesNothing() {
-        compose.onNodeWithTag("generic-obd2").performClick()
-        compose.onNodeWithTag("cancel").performClick()
+        tap("generic-obd2")
+        tap("cancel")
         assertFalse(exists(hasTestTag("editor")))
         assertEquals(0, owned().size)
     }
 
     @Test
     fun saveRequiresPrivacyAcknowledgement() {
-        compose.onNodeWithTag("generic-obd2").performClick()
-        compose.onNodeWithTag("save").performClick()
+        tap("generic-obd2")
+        tap("save")
         compose.onNodeWithTag("editor").assertIsDisplayed()
         compose.onNodeWithText("Confirm the privacy", substring = true).assertIsDisplayed()
         assertEquals(0, owned().size)
@@ -107,10 +108,10 @@ class GarageUiTest {
         save(catalogId = "generic-obd2", nickname = "Car A", engine = null)
         save(catalogId = "generic-obd2", nickname = "Car B", engine = null)
         val (first, second) = owned().sorted()
-        compose.onNodeWithTag("edit-$first").performClick()
-        compose.onNodeWithTag("nickname").performTextInput("!")
-        compose.onNodeWithTag("privacy").performClick()
-        compose.onNodeWithTag("save").performClick()
+        tap("edit-$first")
+        type("nickname", "!")
+        tap("privacy")
+        tap("save")
         compose.waitUntil(10_000) { exists(hasTestTag("editor")).not() }
         compose.onNodeWithTag("owned-$second").assertIsDisplayed()
         compose.onNodeWithText("Car B").assertIsDisplayed()
@@ -122,12 +123,25 @@ class GarageUiTest {
         engine: String?,
     ) {
         compose.onNodeWithTag("catalog").performScrollToKey(catalogId)
-        compose.onNodeWithTag(catalogId).performClick()
-        if (engine != null) compose.onNodeWithTag("engine-code").performTextInput(engine)
-        if (nickname != null) compose.onNodeWithTag("nickname").performTextInput(nickname)
-        compose.onNodeWithTag("privacy").performClick()
-        compose.onNodeWithTag("save").performClick()
+        tap(catalogId)
+        if (engine != null) type("engine-code", engine)
+        if (nickname != null) type("nickname", nickname)
+        tap("privacy")
+        tap("save")
         compose.waitUntil(10_000) { !exists(hasTestTag("editor")) }
+    }
+
+    // The garage is one lazy list. Rows and editor fields outside the viewport are not composed,
+    // so every interaction first scrolls the list to the node.
+    private fun tap(tag: String) {
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag)).performClick()
+    }
+
+    private fun type(
+        tag: String,
+        text: String,
+    ) {
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag)).performTextInput(text)
     }
 
     private fun owned(): List<String> =

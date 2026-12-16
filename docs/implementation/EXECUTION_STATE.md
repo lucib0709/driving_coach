@@ -214,3 +214,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Local verification: `ktlintCheck architectureCheck :core:domain:test :core:application:test :data:vehiclecatalog:test :feature:garage:compileDebugKotlin :app:compileDebugKotlin --dependency-verification strict` passed. `:app:compileDebugAndroidTestKotlin` and `:feature:garage:lintDebug` passed. The Python policy tests passed (12).
 - Not covered: the locale-change test (strings exist in RO, but no UI test switches locale), the driver picker from the spec, and adapter setup (003.4). The editor doesn't yet include a driver consent step beyond the single privacy acknowledgement.
 - Status: 002.3 SOFTWARE_READY pending hosted CI for the new SHA, including the emulator run of `GarageUiTest`.
+
+## B20 · 002.3 hosted run 49914686726 · 2026-12-17
+
+- `checks` failed while Gradle resolved the KSP plugin marker under strict verification. The pinned POM checksum matches Plugin Portal and Maven Central, and an online strict `--refresh-dependencies help` passes locally. Treated as a transient runner resolution failure; not yet reproduced on hosted CI.
+- `emulator (26)` and `emulator (36)` passed the offline gate and ran 17 tests. Six `GarageUiTest` cases failed on both API levels: the garage is one lazy list, so off-screen rows and editor fields were not composed when the test tapped them. The fix scrolls the `catalog` list to each node first, and the editor item has a stable key.
+- `SmokeTest` and `GarageRepositoryTest` were not affected by this run's failures; the remaining failures are the six above.
+- The fix is compile-verified locally only; the next hosted run decides whether 002.3 is verified.

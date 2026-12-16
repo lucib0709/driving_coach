@@ -107,7 +107,7 @@ fun GarageScreen(
             item { SectionTitle(stringResource(R.string.add_vehicle)) }
             item { Text(stringResource(R.string.catalog_note), style = MaterialTheme.typography.bodySmall) }
             if (editingDefinition != null) {
-                item {
+                item(key = "editor") {
                     VehicleEditor(
                         definition = editingDefinition,
                         existing = editingVehicle,
