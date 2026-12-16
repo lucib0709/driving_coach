@@ -248,3 +248,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - The API 26 offline gate passed with the new Wi-Fi command, so the gate change is verified on hosted CI. `checks` passed.
 - Text entry: the merged field container lacks the SetText action, so the test now targets the editable node below the tagged container and writes through SetText.
 - Real open question: saves do not create vehicles on either emulator. `unknownEngine` finds no owned card, and `saveRequiresPrivacy` finds the editor gone after a save that should have been refused for missing consent. The cause is not yet known. The privacy test now prints the semantics tree on failure.
+
+## B25 · 002.3 hosted run 49930209381 · 2026-12-17
+
+- `checks` passed. The API 26 offline gate passed. Text entry now works on both API levels.
+- Saves still do not create vehicles on either emulator: owned-card lookups return nothing (`expected:<2> but was:<0>`, `Empty list`). The privacy test also finds the editor closed after a save that should have been refused. The tree dump showed only the root node, so it was not useful.
+- Next: the failure messages now carry a flat list of every tag and text on screen, to show what was visible after the save.

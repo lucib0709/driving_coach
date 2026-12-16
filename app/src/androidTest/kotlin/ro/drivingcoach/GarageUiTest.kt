@@ -2,6 +2,7 @@ package ro.drivingcoach
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,7 +18,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -65,6 +65,7 @@ class GarageUiTest {
     @Test
     fun unknownEngineStaysUnknownAndGenericReadable() {
         save(catalogId = "generic-obd2", nickname = null, engine = null)
+        assertTrue("no owned card after save: ${snapshot()}", exists(ownedMatcher))
         compose.onNodeWithTag("catalog").performScrollToNode(hasText("Engine unknown")).assertIsDisplayed()
         compose.onNodeWithTag("catalog").performScrollToNode(hasText("Unknown capability", substring = true)).assertIsDisplayed()
     }
@@ -81,7 +82,7 @@ class GarageUiTest {
     fun saveRequiresPrivacyAcknowledgement() {
         tap("generic-obd2")
         tap("save")
-        assertTrue("editor closed without a saved vehicle: ${tree()}", exists(hasTestTag("editor")))
+        assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("editor")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
         compose.waitUntil(10_000) { exists(hasText("Confirm the privacy", substring = true)) }
         compose
@@ -171,7 +172,18 @@ class GarageUiTest {
             .fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("owned-") }
 
-    private fun tree(): String = compose.onRoot().printToString().take(6000)
+    // Flat list of every tag and text on screen, so a failure shows what the user would actually see.
+    private fun snapshot(): String {
+        val out = mutableListOf<String>()
+
+        fun walk(node: SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.TestTag)?.let { out += "tag:$it" }
+            node.config.getOrNull(SemanticsProperties.Text)?.let { out += "text:" + it.joinToString("/") { t -> t.text } }
+            node.children.forEach(::walk)
+        }
+        walk(compose.onRoot().fetchSemanticsNode())
+        return out.joinToString(" | ").take(4000)
+    }
 
     private fun exists(matcher: SemanticsMatcher): Boolean = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
