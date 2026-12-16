@@ -126,3 +126,9 @@ First push 39cc01f on implementation/android-foundation triggered [run 498766002
 ## B7 · Dependency trust repair · 2026-12-16
 
 [Run 49876933629](https://github.com/lucib0709/driving_coach/actions/runs/49876933629) on 50a3701 found the SDK. Checks job 153701932590 failed strict resolution on three parent/BOM metadata files missing from Gradle-generated verification metadata. Added SHA-256 values after independent byte comparisons against Maven Central and Google's mirror. Kept strict verification. Supplemental `./gradlew verifyBundledAssets verifyOfflineApk lint :app:lintRelease` with metadata generation passed, including 12 identical packaged files in each variant. Both lint reports had zero errors, eight newer-version notices and a missing icon warning. Added a local adaptive road icon.
+
+## B8 · Emulator setup and catalog contracts · 2026-12-16
+
+The remaining API 26 and 36 jobs on 49876933629 failed before tests with an unknown AVD name, despite successful image setup and acceleration. Configure one explicit Android user and AVD directory for both tools, check the device registration and exit immediately on emulator death. Supersede obsolete branch CI runs when pushing fixes. No change to protected main or signing.
+
+Independent 002.1 work added RuleSet and ProfileResolution models, RuleDecoder and ProfileResolver, and CatalogTest. Four catalog tests passed via `./gradlew ktlintFormat :data:vehiclecatalog:test architectureCheck --write-verification-metadata sha256 --write-locks`, covering generic EV applicability, precedence, untrusted bindings, malformed rules and digests. The v1 schema remains authoritative at build time. Live bindings remain absent. Runtime analytics wiring and field evidence remain pending.
