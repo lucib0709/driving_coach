@@ -186,3 +186,11 @@ Next unblocked software work, in order: 002.2 (Room garage with migrations and b
 - Instrumented tests in `app/src/androidTest/.../GarageRepositoryTest.kt`: restart persistence with two instances of one model and independent drivers, nullable round trip, rollback on a failed selection, revocation and never-consented drivers, removal of the selected vehicle, pinned digest history, and adapter binding. They compile locally and run on the emulator in CI.
 - Local verification: `ktlintFormat architectureCheck :core:domain:test :data:storage:compileDebugKotlin :app:compileDebugAndroidTestKotlin` passed with strict verification after `--write-verification-metadata sha256 --write-locks`. Gradle moved the plugin-marker checksums into its native `also-trust` form, and strict checks still pass.
 - Not covered yet: migration tests (none needed for v1; they become required at the first schema change), the Compose UI (002.3), and the 002.2 acceptance item "failed writes leave the previous selection" is covered only by the instrumented test, not yet run on hosted CI.
+
+## B17 · 002.2 hosted evidence · 2026-12-16
+
+Hosted runs on this branch: 49896234705 (69198de) failed because the debug unit-test classpath for Room was not in the lock state. 49897874434 (2ddca03) failed on emulator API 36 with an initialization error, because a test body returned a non-void value. 49899287473 (197d0de) passed checks, emulator API 26 and API 36 (all 9 instrumented tests, including the 002.2 restart, rollback, revocation, removal, and revision-pinning cases), build, and verify-download.
+
+Real defect found and fixed by the instrumented tests: the test wrote a revocation time before consent, and the domain rejected the row when read back. This is correct behavior, and the test data was fixed.
+
+002.2 is SOFTWARE_READY with hosted evidence. Migration tests start at the first schema change. 002.3 (Compose garage UI) is next.
