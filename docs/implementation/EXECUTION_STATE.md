@@ -194,3 +194,10 @@ Hosted runs on this branch: 49896234705 (69198de) failed because the debug unit-
 Real defect found and fixed by the instrumented tests: the test wrote a revocation time before consent, and the domain rejected the row when read back. This is correct behavior, and the test data was fixed.
 
 002.2 is SOFTWARE_READY with hosted evidence. Migration tests start at the first schema change. 002.3 (Compose garage UI) is next.
+
+## B18 · 002.3 garage use cases (partial) · 2026-12-16
+
+- Added `core:application` `GarageService` (save with privacy acknowledgement before any write, catalog-ID validation, transition-year confirmation, blank optional fields stored as unknown, edit keeps identity, select keeps driver and adapter, handoff requires identity confirmation for the selected vehicle, summaries go stale on selection revision change, case-insensitive duplicate nickname detection, and support labels that separate unverified profile, unknown capability and inapplicable powertrain). Every bundled non-generic seed is unverified by catalog rule, so the label derives from `generic` and powertrain.
+- Local: `:core:application:test` passes (10 new `GarageServiceTest` cases; existing suites still green). `ktlintFormat` and `architectureCheck` pass.
+- Not yet done for 002.3: the `:feature:garage` Compose screens, EN/RO strings, wiring in `app`, and Compose UI tests (seed walk, unknown engine, locale change, cancel, restart, duplicate nicknames, Spring, generic). These need the new module in `settings.gradle.kts` and `tools/architecture.py`, plus lock and verification regeneration online. Compose UI is verifiable only in CI, so it is not claimed.
+- Status: 002.3 IN_PROGRESS.
