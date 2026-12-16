@@ -1,0 +1,40 @@
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+from jsonschema import ValidationError
+
+from assets import analytics, profiles, read_json
+
+
+class AssetTest(unittest.TestCase):
+    def test_invalid_json(self):
+        for text in ['{"id": 1, "id": 2}', '1e1000', 'NaN']:
+            with self.assertRaises(ValueError):
+                read_json(text)
+
+    def test_untrusted_catalog(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "vehicle-profiles"
+            shutil.copytree("vehicle-profiles", folder)
+            generic = folder / "generic-obd2.json"
+            original = json.loads(generic.read_text())
+            for key, value in [("id", "other"), ("verifiedOemSignals", ["fake"]),
+                               ("service", "unapproved"), ("verification", "verified")]:
+                generic.write_text(json.dumps({**original, key: value}))
+                with self.assertRaises((ValueError, ValidationError)):
+                    profiles(folder)
+
+    def test_invalid_defaults(self):
+        for group, key, value in [("quality", "scoreMinMovingTimeCoverage", 2),
+                                  ("units", "speed", "mph"), ("rules", "E00", {})]:
+            data = json.loads(Path("config/analytics-v1.json").read_text())
+            data[group][key] = value
+            with self.assertRaises(ValidationError):
+                analytics(json.dumps(data))
+        data["rules"].pop("E00")
+        data["score"]["overallWeights"]["smoothness"] = 0.8
+        with self.assertRaisesRegex(ValueError, "Score weights"):
+            analytics(json.dumps(data))

@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Driving Coach experimental analytics v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "status",
+    "units",
+    "quality",
+    "eventMergeGapSeconds",
+    "eventRearmSeconds",
+    "rules",
+    "score"
+  ],
+  "properties": {
+    "version": {
+      "const": "0.1.0"
+    },
+    "status": {
+      "const": "experimental"
+    },
+    "units": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acceleration",
+        "speed",
+        "duration",
+        "distance"
+      ],
+      "properties": {
+        "acceleration": {
+          "const": "m/s²"
+        },
+        "speed": {
+          "const": "km/h"
+        },
+        "duration": {
+          "const": "s"
+        },
+        "distance": {
+          "const": "km"
+        }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "imuMinHz",
+        "imuMaxGapSeconds",
+        "speedMinHz",
+        "speedMaxGapSeconds",
+        "scoreMinEligibleKm",
+        "scoreMinMovingTimeCoverage"
+      ],
+      "properties": {
+        "imuMinHz": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "imuMaxGapSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "speedMinHz": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "speedMaxGapSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "scoreMinEligibleKm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "scoreMinMovingTimeCoverage": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "eventMergeGapSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10000
+    },
+    "eventRearmSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10000
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E10"
+      ],
+      "properties": {
+        "E01": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maxAcceleration",
+            "minDuration",
+            "minOnsetSpeed",
+            "highIntensityMaxAcceleration",
+            "releaseAcceleration"
+          ],
+          "properties": {
+            "maxAcceleration": {
+              "type": "number",
+              "minimum": -100,
+              "exclusiveMaximum": 0
+            },
+            "minDuration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minOnsetSpeed": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "highIntensityMaxAcceleration": {
+              "type": "number",
+              "minimum": -100,
+              "exclusiveMaximum": 0
+            },
+            "releaseAcceleration": {
+              "type": "number",
+              "minimum": -100,
+              "exclusiveMaximum": 0
+            }
+          }
+        },
+        "E02": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minAcceleration",
+            "minDuration",
+            "minPeakSpeed",
+            "releaseAcceleration"
+          ],
+          "properties": {
+            "minAcceleration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minDuration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minPeakSpeed": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "releaseAcceleration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "E03": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minAcceleration",
+            "minAccelerationDuration",
+            "minSpeedGain",
+            "maxTransitionGap",
+            "maxDeceleration",
+            "minDecelerationDuration",
+            "minSpeedLoss"
+          ],
+          "properties": {
+            "minAcceleration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minAccelerationDuration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minSpeedGain": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "maxTransitionGap": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "maxDeceleration": {
+              "type": "number",
+              "minimum": -100,
+              "exclusiveMaximum": 0
+            },
+            "minDecelerationDuration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minSpeedLoss": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "E04": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minAbsLateralAcceleration",
+            "minDuration",
+            "minSpeed",
+            "releaseAbsLateralAcceleration"
+          ],
+          "properties": {
+            "minAbsLateralAcceleration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minDuration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "minSpeed": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "releaseAbsLateralAcceleration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "E05": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minCycles",
+            "minSpeedSwing",
+            "windowSeconds"
+          ],
+          "properties": {
+            "minCycles": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "minSpeedSwing": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "windowSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "E10": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minEvents",
+            "windowSeconds"
+          ],
+          "properties": {
+            "minEvents": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "windowSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        }
+      }
+    },
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "distanceNormalizationKm",
+        "penaltyMultiplier",
+        "smoothness",
+        "anticipation",
+        "overallWeights"
+      ],
+      "properties": {
+        "distanceNormalizationKm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "penaltyMultiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "smoothness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "E01",
+            "E02",
+            "E04"
+          ],
+          "properties": {
+            "E01": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "E02": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "E04": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "anticipation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "E03",
+            "E05"
+          ],
+          "properties": {
+            "E03": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "E05": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "overallWeights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "smoothness",
+            "anticipation"
+          ],
+          "properties": {
+            "smoothness": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            },
+            "anticipation": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10000
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -14,12 +14,12 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 
 | Task | Status | Required physical | Evidence or blocker reference |
 |---|---|---|---|
-| 001.1 | NOT_STARTED | none | — |
-| 001.2 | NOT_STARTED | none | — |
-| 001.3 | NOT_STARTED | none | — |
-| 001.4 | NOT_STARTED | none | — |
-| 001.5 | NOT_STARTED | none | — |
-| 002.1 | NOT_STARTED | none | — |
+| 001.1 | IN_PROGRESS | none | B1 |
+| 001.2 | IN_PROGRESS | none | B2 |
+| 001.3 | IN_PROGRESS | none | B3 |
+| 001.4 | IN_PROGRESS | none | B4 |
+| 001.5 | IN_PROGRESS | none | B5 |
+| 002.1 | IN_PROGRESS | none | B4 |
 | 002.2 | NOT_STARTED | none | — |
 | 002.3 | NOT_STARTED | none | — |
 | 003.1 | NOT_STARTED | none | — |
@@ -98,3 +98,23 @@ Failures and blockers / retry conditions / independent work / precise next step
 - Ran the Python consistency block in [TRACEABILITY](TRACEABILITY.md) from repository root. 61 unique tasks, 71 backward dependency edges, no cycles, 42 P0 tasks reaching 011.4, nine S5 and ten S6 tasks gated by 011.1. All work rows, ledger rows, internal links, physical/check codes and expected task sections agree. All twelve numbered documents represented.
 - Validated all nine profiles with Python `jsonschema.Draft202012Validator` against the checked-in schema. Unique IDs, eight unverified and one generic, no verified OEM signals. Parsed analytics 0.1.0, confirmed E01–E05/E10 and overall weights sum to one. No analytics schema exists yet. Ran `bash -n` on the matrix shell blocks and `git diff --check` plus whitespace checks on new files. No Android tests run.
 - At planning close the next action was 001.1. The future delivery agent needs authorized repository submission to trigger Actions. Keep unsubmitted changes and missing runs visible, never substitute a workstation requirement or report unrun checks as passed.
+
+## B1 · 001.1 · 2026-12-16
+
+Implementation began on main at 5355637. Preserved the approved task edits, planning documents and workspace IDE state. Added Gradle settings, wrapper, version catalog, app manifest/backup exclusions, English/Romanian shell and the initial Android workflow. Wrapper ZIP and JAR SHA-256 matched the published values. In an isolated temporary agent toolchain with JDK 21, API 36 and Build Tools 35.0.0, ran `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --write-verification-metadata sha256 --write-locks` with reduced memory and one worker. First debug compile and package succeeded. Removed an unnecessary debug test manifest after inspecting merged exports. CI verification and final rebuild pending. No owner-side tooling required.
+
+## B2 · 001.2 · 2026-12-16
+
+Registered seven active modules with Gradle project and source policy in gradle/verification.gradle.kts and tools/architecture.py. D13 records the host-side checker decision. Initial ktlint resolution required explicitly selecting its shadowed CLI. Initial graph test exposed AGP-generated self test edges, allowed only on test classpaths. Fixed two fixture mismatches. Seven policy tests passed via `python3 -m unittest discover -s tools`. `./gradlew architectureCheck ktlintFormat --write-verification-metadata sha256 --write-locks` passed. Strict clean rerun and CI pending.
+
+## B3 · 001.3 · 2026-12-16
+
+Added domain telemetry, quality, clock and source contracts, ordered observation and bounded callback queue in core/application, plus synthetic test/replay doubles. `./gradlew ktlintFormat architectureCheck replayTest --write-verification-metadata sha256 --write-locks` passed including three JVM tests for deterministic replay, overflow, clock shifts and cancellation. Started independent CI schema checks with config/analytics.schema.json, tools/assets.py, test_assets.py and hash-locked build-only Python dependencies. Ten host tests passed. No vehicle access.
+
+## B4 · 001.4 and independent 002.1 input checks · 2026-12-16
+
+Created the localized Compose shell, design system, constructor wiring, synthetic example, per-session preview selection, and isolated catalog reader. No persisted selections or vehicle access. Added the Compose instrumentation suite. Verified `./gradlew validateProfiles validateAnalytics :app:mergeDebugAssets` with metadata and lock generation against the nine seeds and config. Corrected Kotlin field annotation targeting and configured Compose naming conventions. 002.1 remains partial until runtime rule validation, resolution and catalog tests pass.
+
+## B5 · 001.5 · 2026-12-16
+
+Owner authorized a new branch, commit and push. Branch implementation/android-foundation from 5355637, plan commit 4c2f791. Added .github workflow and prepare action, tools, Gradle checks, packaging and documentation in docs/build.md. actionlint 1.7.12 and bash syntax checks passed. Awaiting push-run evidence for CI, emulator tests and owner artifact. Stable signing remains blocked pending authorization and owner key provisioning. No field checks run.

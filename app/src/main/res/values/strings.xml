@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name" translatable="false">Driving Coach</string>
+    <string name="welcome">Your trips stay on your phone</string>
+    <string name="garage">Garage</string>
+    <string name="trip">Trip</string>
+    <string name="history">History</string>
+    <string name="settings">Settings</string>
+    <string name="offline">Offline by design</string>
+    <string name="privacy">No account or internet connection is needed. This build reads only the vehicle catalog bundled with the app.</string>
+    <string name="preview">Explore the catalog while parked. Recording and vehicle diagnostics are not available in this preview.</string>
+    <string name="choose">Choose a vehicle</string>
+    <string name="demo">View a sample trip</string>
+    <string name="synthetic">Demo · Synthetic data</string>
+    <string name="demo_caption">Three speed samples, one second apart</string>
+    <string name="demo_samples">38 → — → 41 km/h</string>
+    <string name="demo_gap">The middle reading is missing. It stays unknown and no event is inferred across the gap. This example is never saved.</string>
+    <string name="close_demo">Close demo</string>
+    <string name="catalog_hint">Select a model to preview it. Selection lasts for this session. Signal support must be verified on each vehicle.</string>
+    <string name="catalog_error">The vehicle catalog could not be verified.</string>
+    <string name="generic">Generic OBD-II</string>
+    <string name="chosen">Selected · Signals unverified</string>
+    <string name="unverified">Signals unverified</string>
+    <string name="no_history">No trips yet. Sample trips stay out of your history.</string>
+    <string name="no_recorder">Trip recording is unavailable in this preview.</string>
+    <string name="theme">Appearance for this session</string>
+    <string name="system">Use device setting</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+</resources>

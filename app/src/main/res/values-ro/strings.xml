@@ -1,0 +1,28 @@
+<resources>
+    <string name="welcome">Călătoriile tale rămân pe telefon</string>
+    <string name="garage">Garaj</string>
+    <string name="trip">Cursă</string>
+    <string name="history">Istoric</string>
+    <string name="settings">Setări</string>
+    <string name="offline">Funcționează offline</string>
+    <string name="privacy">Nu ai nevoie de cont sau de internet. Această versiune citește doar catalogul auto inclus în aplicație.</string>
+    <string name="preview">Explorează catalogul când mașina este parcată. Înregistrarea și diagnoza nu sunt disponibile în această versiune preliminară.</string>
+    <string name="choose">Alege o mașină</string>
+    <string name="demo">Vezi o cursă demonstrativă</string>
+    <string name="synthetic">Demo · Date simulate</string>
+    <string name="demo_caption">Trei măsurători ale vitezei, la intervale de o secundă</string>
+    <string name="demo_samples">38 → — → 41 km/h</string>
+    <string name="demo_gap">Lipsește valoarea din mijloc. Aceasta rămâne necunoscută și nu deducem niciun eveniment în acel interval. Exemplul nu se salvează.</string>
+    <string name="close_demo">Închide demonstrația</string>
+    <string name="catalog_hint">Alege un model pentru previzualizare. Selecția este valabilă în această sesiune. Semnalele disponibile trebuie verificate pe fiecare mașină.</string>
+    <string name="catalog_error">Catalogul auto nu a putut fi verificat.</string>
+    <string name="generic">OBD-II generic</string>
+    <string name="chosen">Selectat · Semnale neverificate</string>
+    <string name="unverified">Semnale neverificate</string>
+    <string name="no_history">Nu ai încă nicio cursă. Cursele demonstrative nu apar în istoric.</string>
+    <string name="no_recorder">Înregistrarea curselor nu este disponibilă în această versiune preliminară.</string>
+    <string name="theme">Aspect pentru această sesiune</string>
+    <string name="system">După setarea telefonului</string>
+    <string name="light">Luminos</string>
+    <string name="dark">Întunecat</string>
+</resources>

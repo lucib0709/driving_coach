@@ -2,7 +2,7 @@
 
 Status: specification draft v0.6 | 2026-12-16
 
-Native Android driving coach using read-only OBD-II and phone sensors to explain driving patterns, efficiency and vehicle health. **V1 is a single self-contained APK, entirely local and offline.** No server, backend, cloud, account, login, telemetry uploads, or runtime Internet dependency. All data, vehicle profiles, rules, analytics and reports reside on the device. This repository contains specifications, not an implemented APK.
+Native Android driving coach using read-only OBD-II and phone sensors to explain driving patterns, efficiency and vehicle health. **V1 is a single self-contained APK, entirely local and offline.** No server, backend, cloud, account, login, telemetry uploads, or runtime Internet dependency. All data, vehicle profiles, rules, analytics and reports reside on the device. The first implementation slice is an offline catalog and UI preview. Recording, diagnostics and scoring are pending.
 
 ## Documentation
 
@@ -23,15 +23,15 @@ Native Android driving coach using read-only OBD-II and phone sensors to explain
 
 ## Build and installation
 
-GitHub Actions is the primary and sufficient Android build environment. No Android Studio, local JDK, SDK, Gradle or ADB installation is required for the owner. Use hosted CI to build/test and download the signed APK to a physical Android phone. See [CI-only build and signing](docs/13-ci-only-build.md). Workflows will be implemented in task 001; no APK exists yet.
+GitHub Actions is the primary and sufficient Android build environment. No Android Studio, local JDK, SDK, Gradle or ADB installation is required for the owner. Use hosted CI to build/test and download the signed APK to a physical Android phone. See [CI-only build and signing](docs/13-ci-only-build.md). See [build checks and phone installation](docs/build.md) for the disposable debug APK workflow and stable signing plan.
 
 ## Implementation workflow
 
 - [AGENTS.md](AGENTS.md): mandatory agent and engineering rules.
 - [PLANS.md](PLANS.md): full roadmap and execution contract.
 - [Coding standards](docs/11-coding-standards.md) and [UI design system](docs/12-ui-design-system.md).
-- [Seed task backlog](tasks/README.md): 13 ordered tasks, expandable in master planning.
-- [Master planning prompt](prompts/01-master-plan.md) then [execution prompt](prompts/02-execute-plan.md). The master plan must be reviewed before production implementation.
+- [Implementation backlog](tasks/README.md): 61 work units under 13 seed tasks.
+- [Master planning prompt](prompts/01-master-plan.md) then [execution prompt](prompts/02-execute-plan.md). See the [approved plan](docs/implementation/MASTER_PLAN.md) and [execution ledger](docs/implementation/EXECUTION_STATE.md).
 
 ## Principles
 
