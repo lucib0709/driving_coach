@@ -65,4 +65,5 @@ val bundleInputs by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/coach-assets"))
 }
 
-android.sourceSets["main"].assets.srcDir(bundleInputs)
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/coach-assets"))
+tasks.named("preBuild") { dependsOn(bundleInputs) }

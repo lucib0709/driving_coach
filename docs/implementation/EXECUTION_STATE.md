@@ -118,3 +118,7 @@ Created the localized Compose shell, design system, constructor wiring, syntheti
 ## B5 · 001.5 · 2026-12-16
 
 Owner authorized a new branch, commit and push. Branch implementation/android-foundation from 5355637, plan commit 4c2f791. Added .github workflow and prepare action, tools, Gradle checks, packaging and documentation in docs/build.md. actionlint 1.7.12 and bash syntax checks passed. Awaiting push-run evidence for CI, emulator tests and owner artifact. Stable signing remains blocked pending authorization and owner key provisioning. No field checks run.
+
+## B6 · Actions repair · 2026-12-16
+
+First push 39cc01f on implementation/android-foundation triggered [run 49876600282](https://github.com/lucib0709/driving_coach/actions/runs/49876600282). Inspected hosted API 36 job 153700784403, which failed with sdkmanager missing from PATH. Resolve the runner SDK executable explicitly. Supplemental debug, Android test and unsigned release compilation and both manifest checks passed, but verifyBundledAssets caught an empty APK catalog. Bind generated assets to preBuild explicitly. No delivery artifact for this attempt.
