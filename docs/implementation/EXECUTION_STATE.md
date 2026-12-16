@@ -122,3 +122,7 @@ Owner authorized a new branch, commit and push. Branch implementation/android-fo
 ## B6 · Actions repair · 2026-12-16
 
 First push 39cc01f on implementation/android-foundation triggered [run 49876600282](https://github.com/lucib0709/driving_coach/actions/runs/49876600282). Inspected hosted API 36 job 153700784403, which failed with sdkmanager missing from PATH. Resolve the runner SDK executable explicitly. Supplemental debug, Android test and unsigned release compilation and both manifest checks passed, but verifyBundledAssets caught an empty APK catalog. Bind generated assets to preBuild explicitly. No delivery artifact for this attempt.
+
+## B7 · Dependency trust repair · 2026-12-16
+
+[Run 49876933629](https://github.com/lucib0709/driving_coach/actions/runs/49876933629) on 50a3701 found the SDK. Checks job 153701932590 failed strict resolution on three parent/BOM metadata files missing from Gradle-generated verification metadata. Added SHA-256 values after independent byte comparisons against Maven Central and Google's mirror. Kept strict verification. Supplemental `./gradlew verifyBundledAssets verifyOfflineApk lint :app:lintRelease` with metadata generation passed, including 12 identical packaged files in each variant. Both lint reports had zero errors, eight newer-version notices and a missing icon warning. Added a local adaptive road icon.
