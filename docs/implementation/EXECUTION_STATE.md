@@ -254,3 +254,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - `checks` passed. The API 26 offline gate passed. Text entry now works on both API levels.
 - Saves still do not create vehicles on either emulator: owned-card lookups return nothing (`expected:<2> but was:<0>`, `Empty list`). The privacy test also finds the editor closed after a save that should have been refused. The tree dump showed only the root node, so it was not useful.
 - Next: the failure messages now carry a flat list of every tag and text on screen, to show what was visible after the save.
+
+## B26 · 002.3 hosted run 49933102435 · 2026-12-17
+
+- The screen snapshot shows the editor open after save, with no outcome message yet. Saves do not complete on the emulator.
+- Test-side defects found: the editor title row is scrolled out of view and not composed, so the `editor` tag was absent while the editor was open. This made the cancel test pass vacuously and the save wait return immediately. The checks now use the Save button as the open-editor marker.
+- Privacy checkbox: each save now asserts the checkbox is ticked before tapping Save, so a missed tap fails at its own step, not later.
+- Still open: whether a ticked, saved vehicle is written. Next hosted run decides.

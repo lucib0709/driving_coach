@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -65,7 +66,7 @@ class GarageUiTest {
     @Test
     fun unknownEngineStaysUnknownAndGenericReadable() {
         save(catalogId = "generic-obd2", nickname = null, engine = null)
-        assertTrue("no owned card after save: ${snapshot()}", exists(ownedMatcher))
+        compose.waitUntil(10_000) { exists(ownedMatcher) }
         compose.onNodeWithTag("catalog").performScrollToNode(hasText("Engine unknown")).assertIsDisplayed()
         compose.onNodeWithTag("catalog").performScrollToNode(hasText("Unknown capability", substring = true)).assertIsDisplayed()
     }
@@ -74,7 +75,7 @@ class GarageUiTest {
     fun cancelingTheEditorSavesNothing() {
         tap("generic-obd2")
         tap("cancel")
-        assertFalse("editor still open after cancel", exists(hasTestTag("editor")))
+        assertFalse("editor still open after cancel: ${snapshot()}", exists(hasTestTag("save")))
         assertEquals(0, owned().size)
     }
 
@@ -82,7 +83,7 @@ class GarageUiTest {
     fun saveRequiresPrivacyAcknowledgement() {
         tap("generic-obd2")
         tap("save")
-        assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("editor")))
+        assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("save")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
         compose.waitUntil(10_000) { exists(hasText("Confirm the privacy", substring = true)) }
         compose
@@ -122,8 +123,10 @@ class GarageUiTest {
         tap("edit-$first")
         type("nickname", "!")
         tap("privacy")
+        assertPrivacyTicked()
         tap("save")
-        compose.waitUntil(10_000) { exists(hasTestTag("editor")).not() }
+        val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
+        assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
         compose.onNodeWithTag("owned-$second").assertIsDisplayed()
         compose.onNodeWithText("Car B").assertIsDisplayed()
     }
@@ -138,8 +141,10 @@ class GarageUiTest {
         if (engine != null) type("engine-code", engine)
         if (nickname != null) type("nickname", nickname)
         tap("privacy")
+        assertPrivacyTicked()
         tap("save")
-        compose.waitUntil(10_000) { !exists(hasTestTag("editor")) }
+        val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
+        assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
     }
 
     // The garage is one lazy list. Rows and editor fields outside the viewport are not composed,
@@ -171,6 +176,16 @@ class GarageUiTest {
             .onAllNodes(ownedMatcher)
             .fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("owned-") }
+
+    private fun assertPrivacyTicked() {
+        val state =
+            compose
+                .onNodeWithTag("privacy")
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsProperties.ToggleableState)
+        assertTrue("privacy checkbox is not ticked: $state", state == ToggleableState.On)
+    }
 
     // Flat list of every tag and text on screen, so a failure shows what the user would actually see.
     private fun snapshot(): String {
