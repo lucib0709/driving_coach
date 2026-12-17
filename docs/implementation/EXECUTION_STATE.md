@@ -319,3 +319,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - `checks` passed. API 26 passed all 17 instrumented tests, the first full pass there with the current code.
 - API 36 passed 16 of 17. `vehicleSurvivesRecreation` failed: the save was still in progress after the 10 s wait. No outcome message had appeared, so the save was pending rather than refused. Likely a slow first write after the per-test database reset on a loaded emulator. Raised the garage UI wait limits from 10 s to 30 s. Not confirmed yet.
+
+## B37 · 002.3 hosted run 49960591892 · 2026-12-17
+
+- API 36 passed all 17 instrumented tests on the current code (after the 30 s wait change).
+- API 26 failed the offline gate (`Active default network: 101`) before tests ran. Rerun of that job requested; this is the same intermittent gate flake, not a test failure.
