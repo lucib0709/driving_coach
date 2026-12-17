@@ -298,3 +298,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - `checks` passed. API 36: 16 of 17 passed; `editingOneVehicleLeavesTheOtherUnchanged` failed on `assertIsDisplayed` for the untouched vehicle. Changed to existence checks for the tag and nickname.
 - API 26 failed the offline gate again (`Active default network: 101`) before tests ran. The earlier rerun was cancelled by a newer push, so the flake is still unresolved. The emulator console also fails to start in these runs (`Failed to start Emulator console for 5554`), so the gate has no console fallback to disable the network.
+
+## B33 · 002.3 hosted run 49951384369 · 2026-12-17
+
+- `checks` passed. API 26 passed all 17 instrumented tests, after the offline gate passed on that image. This is the first full pass there.
+- API 36: 16 of 17 passed. The last failure was the nickname check: the card's text is merged with its other lines, so the exact match for "Car B" never matched. Changed to a substring match.

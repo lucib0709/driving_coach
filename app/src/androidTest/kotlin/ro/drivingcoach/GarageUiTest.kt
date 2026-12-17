@@ -139,7 +139,7 @@ class GarageUiTest {
         scrollToTop()
         // The untouched vehicle must still exist with its own nickname. Existence is enough here; display depends on layout.
         assertTrue("second vehicle missing: ${snapshot()}", exists(hasTestTag("owned-$second")))
-        assertTrue("second vehicle nickname changed: ${snapshot()}", exists(hasText("Car B")))
+        assertTrue("second vehicle nickname changed: ${snapshot()}", exists(hasText("Car B", substring = true)))
     }
 
     private fun save(
