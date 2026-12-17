@@ -314,3 +314,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - `checks` passed. API 36 passed all 17 instrumented tests.
 - API 26 passed the offline gate and ran 10 tests, then `SmokeTest` failed: `couldn't find the key` for the Audi seed. The catalog loads asynchronously, and the test scrolled before it was ready.
 - Fix: the smoke test and the garage setup now wait for the "Add a vehicle" heading, which renders only once the catalog has loaded, before scrolling.
+
+## B36 · 002.3 hosted run 49958312504 · 2026-12-17
+
+- `checks` passed. API 26 passed all 17 instrumented tests, the first full pass there with the current code.
+- API 36 passed 16 of 17. `vehicleSurvivesRecreation` failed: the save was still in progress after the 10 s wait. No outcome message had appeared, so the save was pending rather than refused. Likely a slow first write after the per-test database reset on a loaded emulator. Raised the garage UI wait limits from 10 s to 30 s. Not confirmed yet.

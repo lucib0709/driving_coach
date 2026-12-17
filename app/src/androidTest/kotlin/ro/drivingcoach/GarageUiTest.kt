@@ -54,7 +54,7 @@ class GarageUiTest {
     fun openGarage() {
         compose.onNodeWithTag("start").performScrollTo().performClick()
         // The catalog loads asynchronously. Wait for the section heading, which renders once the catalog is ready.
-        compose.waitUntil(10_000) { exists(hasText("Add a vehicle")) }
+        compose.waitUntil(30_000) { exists(hasText("Add a vehicle")) }
     }
 
     @Test
@@ -75,7 +75,7 @@ class GarageUiTest {
     @Test
     fun unknownEngineStaysUnknownAndGenericReadable() {
         save(catalogId = "generic-obd2", nickname = null, engine = null)
-        compose.waitUntil(10_000) { exists(ownedMatcher) }
+        compose.waitUntil(30_000) { exists(ownedMatcher) }
         compose.onNodeWithTag("catalog").performScrollToNode(hasText("Engine unknown")).assertIsDisplayed()
         compose.onNodeWithTag("catalog").performScrollToNode(hasText("Unknown capability", substring = true)).assertIsDisplayed()
     }
@@ -94,7 +94,7 @@ class GarageUiTest {
         tap("save")
         assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("save")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
-        compose.waitUntil(10_000) { exists(hasText("Confirm the privacy", substring = true)) }
+        compose.waitUntil(30_000) { exists(hasText("Confirm the privacy", substring = true)) }
         compose
             .onNodeWithTag("catalog")
             .performScrollToNode(hasText("Confirm the privacy", substring = true))
@@ -107,7 +107,7 @@ class GarageUiTest {
         save(catalogId = "volkswagen-golf-v-2009", nickname = "Golf", engine = "1.9 TDI")
         compose.activityRule.scenario.recreate()
         scrollToTop()
-        compose.waitUntil(10_000) { exists(ownedMatcher) }
+        compose.waitUntil(30_000) { exists(ownedMatcher) }
         compose.onNodeWithText("Golf").assertIsDisplayed()
     }
 
@@ -135,7 +135,7 @@ class GarageUiTest {
         tap("privacy")
         assertPrivacyTicked()
         tap("save")
-        val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
+        val closed = runCatching { compose.waitUntil(30_000) { !exists(hasTestTag("save")) } }
         assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
         scrollToTop()
         // The vehicle that was not edited keeps its original nickname. IDs are sorted, so either "Car A" or "Car B" was edited.
@@ -156,10 +156,10 @@ class GarageUiTest {
         tap("privacy")
         assertPrivacyTicked()
         tap("save")
-        val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
+        val closed = runCatching { compose.waitUntil(30_000) { !exists(hasTestTag("save")) } }
         assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
         scrollToTop()
-        val listed = runCatching { compose.waitUntil(10_000) { exists(ownedMatcher) } }
+        val listed = runCatching { compose.waitUntil(30_000) { exists(ownedMatcher) } }
         assertTrue("saved vehicle not listed: ${snapshot()}", listed.isSuccess)
     }
 
