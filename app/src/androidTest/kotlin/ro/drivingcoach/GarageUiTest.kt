@@ -158,6 +158,52 @@ class GarageUiTest {
         assertEquals("untouched nickname lost: ${snapshot()}", 1, untouched)
     }
 
+    @Test
+    fun driverNeedsConsentThenCanBeSelectedAndWithdrawn() {
+        save(catalogId = "volkswagen-golf-v-2009", nickname = "Golf", engine = null)
+        type("driver-name", "Ana")
+        tap("driver-add")
+        waitForNode(hasText("Confirm this person's consent to add them."))
+        assertFalse(textVisibleAfterScroll("Drive as this person"))
+        tap("driver-consent")
+        tap("driver-add")
+        waitForNode(hasText("Drive as this person"))
+        tap("driver-select-" + driverId())
+        waitForNode(hasText("Drive without a profile"))
+        tap("driver-revoke-" + driverId())
+        waitForNode(hasText("No driver profiles yet."))
+        assertFalse(textVisibleAfterScroll("Drive without a profile"))
+    }
+
+    // Lazy rows appear after an asynchronous reload, so retry the scroll until the node is composed.
+    private fun waitForNode(matcher: SemanticsMatcher) {
+        compose.waitUntil(30_000) {
+            runCatching { compose.onNodeWithTag("catalog").performScrollToNode(matcher) }.isSuccess && exists(matcher)
+        }
+    }
+
+    private fun textVisibleAfterScroll(text: String): Boolean {
+        runCatching { compose.onNodeWithTag("catalog").performScrollToNode(hasText(text)) }
+        compose.waitForIdle()
+        return exists(hasText(text))
+    }
+
+    private fun driverId(): String =
+        compose
+            .onAllNodes(
+                SemanticsMatcher("driver card") {
+                    it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("driver-") == true &&
+                        it.config
+                            .getOrNull(SemanticsProperties.TestTag)
+                            ?.removePrefix("driver-")
+                            ?.length == 36
+                },
+            ).fetchSemanticsNodes()
+            .first()
+            .config
+            .getOrNull(SemanticsProperties.TestTag)!!
+            .removePrefix("driver-")
+
     private fun save(
         catalogId: String,
         nickname: String?,

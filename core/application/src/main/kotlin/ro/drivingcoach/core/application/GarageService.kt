@@ -4,6 +4,7 @@ import ro.drivingcoach.core.domain.Garage
 import ro.drivingcoach.core.domain.GarageRepository
 import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.InstanceId
+import ro.drivingcoach.core.domain.LocalDriver
 import ro.drivingcoach.core.domain.Powertrain
 import ro.drivingcoach.core.domain.SelectionRevision
 import ro.drivingcoach.core.domain.VehicleDefinition
@@ -36,6 +37,19 @@ sealed interface SaveOutcome {
     ) : SaveOutcome
 }
 
+sealed interface DriverOutcome {
+    data class Saved(
+        val driver: LocalDriver,
+    ) : DriverOutcome
+
+    // Nothing is stored until the shared-driver notice is acknowledged for this person.
+    data object NeedsConsent : DriverOutcome
+
+    data class Rejected(
+        val reason: String,
+    ) : DriverOutcome
+}
+
 sealed interface HandoffOutcome {
     data object Ready : HandoffOutcome
 
@@ -50,6 +64,11 @@ class GarageService(
     private val repository: GarageRepository,
     private val catalog: VehicleProfileRepository,
     private val newId: () -> InstanceId = InstanceId::random,
+    private val newDriverId: () -> String = {
+        java.util.UUID
+            .randomUUID()
+            .toString()
+    },
 ) {
     suspend fun definitions(): List<VehicleDefinition> = catalog.catalog()
 
@@ -96,6 +115,44 @@ class GarageService(
         val current = repository.snapshot().selection
         return repository.select(vehicleId, current.driverId, current.adapterId, atMillis)
     }
+
+    suspend fun addDriver(
+        nickname: String,
+        consentAcknowledged: Boolean,
+        atMillis: Long,
+    ): DriverOutcome {
+        if (!consentAcknowledged) return DriverOutcome.NeedsConsent
+        val name = nickname.trim()
+        if (name.isEmpty() || name.length > 40) return DriverOutcome.Rejected("invalid nickname")
+        val existing = repository.snapshot().drivers
+        if (existing.any { it.consentActive && it.nickname.equals(name, ignoreCase = true) }) {
+            return DriverOutcome.Rejected("duplicate nickname")
+        }
+        return try {
+            val driver = LocalDriver(newDriverId(), name, consentedAtMillis = atMillis, revokedAtMillis = null)
+            repository.saveDriver(driver)
+            DriverOutcome.Saved(driver)
+        } catch (failure: IllegalArgumentException) {
+            DriverOutcome.Rejected(failure.message ?: "invalid driver")
+        }
+    }
+
+    // Only a driver with consent in force can be selected. Null clears the driver.
+    suspend fun selectDriver(
+        driverId: String?,
+        atMillis: Long,
+    ): SelectionRevision {
+        val garage = repository.snapshot()
+        require(driverId == null || garage.drivers.any { it.id == driverId && it.consentActive }) { "driver has no active consent" }
+        val current = garage.selection
+        return repository.select(current.vehicleId, driverId, current.adapterId, atMillis)
+    }
+
+    // Revocation takes effect at once and removes the driver from the active selection.
+    suspend fun revokeDriver(
+        driverId: String,
+        atMillis: Long,
+    ) = repository.revokeConsent(driverId, atMillis)
 
     // A handoff needs the identity the user confirmed for this exact selection revision.
     fun handoff(

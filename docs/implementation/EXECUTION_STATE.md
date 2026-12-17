@@ -14,21 +14,21 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 
 | Task | Status | Required physical | Evidence or blocker reference |
 |---|---|---|---|
-| 001.1 | IN_PROGRESS | none | B1 |
-| 001.2 | IN_PROGRESS | none | B2 |
-| 001.3 | IN_PROGRESS | none | B3 |
-| 001.4 | IN_PROGRESS | none | B4 |
-| 001.5 | IN_PROGRESS | none | B5 |
-| 002.1 | IN_PROGRESS | none | B4 |
-| 002.2 | NOT_STARTED | none | — |
-| 002.3 | NOT_STARTED | none | — |
-| 003.1 | NOT_STARTED | none | — |
-| 003.2 | NOT_STARTED | none | — |
+| 001.1 | SOFTWARE_READY | none | B1 B62 |
+| 001.2 | SOFTWARE_READY | none | B2 B62 |
+| 001.3 | SOFTWARE_READY | none | B3 B62 |
+| 001.4 | SOFTWARE_READY | none | B4 B62 |
+| 001.5 | SOFTWARE_READY | none | B5 B62 B66 |
+| 002.1 | SOFTWARE_READY | none | B4 B14 |
+| 002.2 | SOFTWARE_READY | none | B17 |
+| 002.3 | SOFTWARE_READY | none | B46 B67 |
+| 003.1 | SOFTWARE_READY | none | B14 |
+| 003.2 | SOFTWARE_READY | none | B14 |
 | 003.3 | SOFTWARE_READY | H2 | B52 |
 | 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
 | 004.1 | IN_PROGRESS | H2 H3 | B65 |
 | 004.2 | IN_PROGRESS | H3 | B59 |
-| 004.3 | IN_PROGRESS | H3 H7 | B59 |
+| 004.3 | IN_PROGRESS | H3 H7 | B59 B67 |
 | 004.4 | IN_PROGRESS | H3 | B59 |
 | 005.1 | SOFTWARE_READY | H5 | B47–B49 |
 | 005.2 | SOFTWARE_READY | none | B53–B54 |
@@ -515,3 +515,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Fusion shadow: with experimental speed events also on, `SpeedFusion` receives the same qualified OBD speed at the same midpoint time as the primary analysis and is reset on every gap. At finish its distance, observed time and unknown time are stored on the trip (Room v6, additive auto-migration, schema `6.json`; a resumed trip adds to what earlier segments stored) and History shows them as an experimental figure. Primary distance, events and scores are unchanged. A store failure cannot fail the trip. GNSS is not fed because no speed-accuracy signal is recorded; the engine would reject it anyway.
 - Parked diagnostics: the switch only reports status. The config has no stillness limit, so every entry is refused (`UNCALIBRATED`). If a limit were supplied the status becomes "no live diagnostic request is connected", because no adapter-side reader and no evidence feed exist for `DiagnosticSession`. Connecting those is the remaining 004.1 to 004.4 work and stays gated on H2/H3 and the D05 review. No byte can be sent by this change.
 - Local strict checks and unit tests passed. No emulator test covers the switches or the new History line.
+
+## B67 · Driver profiles, diagnostic trace tooling and ledger corrections · 2026-12-17
+
+- Hosted result of B66: [run 50136861949](https://github.com/lucib0709/driving_coach/actions/runs/50136861949) passed every job.
+- Driver picker (002.3 gap): `GarageService` can add a driver only after that person's consent is acknowledged, selects only drivers whose consent is in force, and revokes consent, which also clears the selection. Garage shows a Drivers section once a vehicle exists (it stays out of an empty garage so the first "Add a vehicle" heading keeps its place). EN and RO strings. A new `GarageUiTest.driverNeedsConsentThenCanBeSelectedAndWithdrawn` exercises it; the hosted run decides whether it passes. The locale-change UI test remains open: app language switching exists only on API 33 and later.
+- Trace tooling (004.3 software, no UI, not connected to any adapter): `Redactor` keeps an exchange only if its request is on the code-owned allowlist, keeps a decoded value only for single-byte vehicle speed, drops every other payload and marks the frame unreplayable. `TraceBuffer` is bounded by count and age and can pause, resume, expire and clear. `TraceReplay` reads stored frames only. `DraftExporter` writes versioned, explicitly unverified JSON with a SHA-256 integrity digest, CSV with formula-text guards and a strict safe file-name check. Unit tests inject VIN-shaped canaries and confirm they appear in no frame or export. Not done: private file storage, the document-picker export, trace and draft screens, and profile-draft annotations.
+- Ledger table corrected for 001.1 to 001.5 and 002.1 to 003.2 (all have hosted-green evidence in the entries named in the table). Statuses still mean software only.

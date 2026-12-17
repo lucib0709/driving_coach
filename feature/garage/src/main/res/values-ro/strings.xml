@@ -31,4 +31,15 @@
     <string name="cancel">Renunță</string>
     <string name="privacy_required">Confirmă notificarea de confidențialitate și pentru șoferii în comun ca să salvezi.</string>
     <string name="save_failed">Vehiculul nu a putut fi salvat.</string>
+    <string name="drivers">Șoferi</string>
+    <string name="drivers_note">Un profil de șofer este doar o poreclă stocată pe acest telefon. Alege cine conduce înainte de cursă sau continuă fără profil.</string>
+    <string name="no_drivers">Niciun profil de șofer încă.</string>
+    <string name="driver_select">Conduce această persoană</string>
+    <string name="driver_clear">Continuă fără profil</string>
+    <string name="driver_revoke">Retrage acordul</string>
+    <string name="driver_nickname">Porecla șoferului</string>
+    <string name="driver_consent">Această persoană este de acord ca stilul ei de condus să fie înregistrat pe acest telefon și că retragerea acordului o elimină din cursele viitoare.</string>
+    <string name="driver_add">Adaugă șofer</string>
+    <string name="driver_consent_required">Confirmă acordul acestei persoane ca să o adaugi.</string>
+    <string name="driver_save_failed">Șoferul nu a putut fi adăugat. Folosește altă poreclă.</string>
 </resources>

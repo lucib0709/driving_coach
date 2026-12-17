@@ -31,4 +31,15 @@
     <string name="cancel">Cancel</string>
     <string name="privacy_required">Confirm the privacy and shared-driver notice to save.</string>
     <string name="save_failed">This vehicle could not be saved.</string>
+    <string name="drivers">Drivers</string>
+    <string name="drivers_note">A driver profile is only a nickname stored on this phone. Choose who is driving before a trip, or continue without one.</string>
+    <string name="no_drivers">No driver profiles yet.</string>
+    <string name="driver_select">Drive as this person</string>
+    <string name="driver_clear">Drive without a profile</string>
+    <string name="driver_revoke">Withdraw consent</string>
+    <string name="driver_nickname">Driver nickname</string>
+    <string name="driver_consent">This person agrees that their driving is recorded on this phone, and that withdrawing consent removes them from future trips.</string>
+    <string name="driver_add">Add driver</string>
+    <string name="driver_consent_required">Confirm this person\'s consent to add them.</string>
+    <string name="driver_save_failed">This driver could not be added. Use a different nickname.</string>
 </resources>

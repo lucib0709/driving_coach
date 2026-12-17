@@ -59,12 +59,20 @@ private class FakeRepository(
         atMillis: Long,
     ) = Unit
 
-    override suspend fun saveDriver(driver: LocalDriver) = Unit
+    override suspend fun saveDriver(driver: LocalDriver) {
+        garage = garage.copy(drivers = garage.drivers.filter { it.id != driver.id } + driver)
+    }
 
     override suspend fun revokeConsent(
         driverId: String,
         atMillis: Long,
-    ) = Unit
+    ) {
+        garage =
+            garage.copy(
+                drivers = garage.drivers.map { if (it.id == driverId) it.copy(revokedAtMillis = atMillis) else it },
+                selection = garage.selection.takeIf { it.driverId != driverId } ?: garage.selection.copy(driverId = null),
+            )
+    }
 
     override suspend fun saveAdapter(adapter: AdapterBinding) = Unit
 
@@ -176,5 +184,25 @@ class GarageServiceTest {
             assertEquals(InstanceId(OTHER_ID), revision.vehicleId)
             assertEquals("driver-1", revision.driverId)
             assertEquals("adapter-1", revision.adapterId)
+        }
+
+    @Test
+    fun driverNeedsConsentAndIsSelectableOnlyWhileConsentHolds() =
+        runBlocking {
+            val ids = ArrayDeque(listOf("aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"))
+            val drivers = GarageService(repo, FakeCatalog(listOf(golf)), newDriverId = { ids.removeFirst() })
+            assertTrue(drivers.addDriver("Ana", consentAcknowledged = false, atMillis = 1) is DriverOutcome.NeedsConsent)
+            assertTrue(repo.garage.drivers.isEmpty())
+            val ana = (drivers.addDriver(" Ana ", true, 2) as DriverOutcome.Saved).driver
+            assertEquals("Ana", ana.nickname)
+            assertTrue(drivers.addDriver("ana", true, 3) is DriverOutcome.Rejected)
+            assertTrue(drivers.addDriver("   ", true, 3) is DriverOutcome.Rejected)
+            drivers.selectDriver(ana.id, 4)
+            assertEquals(ana.id, repo.garage.selection.driverId)
+            drivers.revokeDriver(ana.id, 5)
+            assertEquals(null, repo.garage.selection.driverId)
+            assertTrue(runCatching { drivers.selectDriver(ana.id, 6) }.isFailure)
+            drivers.selectDriver(null, 7)
+            Unit
         }
 }

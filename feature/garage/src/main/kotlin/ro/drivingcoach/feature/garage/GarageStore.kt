@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ro.drivingcoach.core.application.DriverOutcome
 import ro.drivingcoach.core.application.GarageService
 import ro.drivingcoach.core.application.HandoffOutcome
 import ro.drivingcoach.core.application.SaveOutcome
@@ -90,6 +91,53 @@ class GarageStore(
                 }
             if (outcome is SaveOutcome.Saved) reload()
             onResult(outcome)
+        }
+    }
+
+    fun addDriver(
+        nickname: String,
+        consentAcknowledged: Boolean,
+        onResult: (DriverOutcome) -> Unit,
+    ) {
+        scope.launch {
+            val outcome =
+                try {
+                    service.addDriver(nickname, consentAcknowledged, clock())
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (_: Exception) {
+                    DriverOutcome.Rejected("storage")
+                }
+            if (outcome is DriverOutcome.Saved) reload()
+            onResult(outcome)
+        }
+    }
+
+    fun selectDriver(driverId: String?) {
+        scope.launch {
+            try {
+                service.selectDriver(driverId, clock())
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // The previous selection stays in force.
+            }
+            mutable.update { it.copy(confirmedVehicle = null) }
+            reload()
+        }
+    }
+
+    fun revokeDriver(driverId: String) {
+        scope.launch {
+            try {
+                service.revokeDriver(driverId, clock())
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // Reload below shows what was actually stored.
+            }
+            mutable.update { it.copy(confirmedVehicle = null) }
+            reload()
         }
     }
 

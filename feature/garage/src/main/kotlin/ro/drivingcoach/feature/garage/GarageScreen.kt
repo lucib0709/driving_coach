@@ -32,9 +32,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import ro.drivingcoach.core.application.DriverOutcome
 import ro.drivingcoach.core.application.SaveOutcome
 import ro.drivingcoach.core.application.SupportLabel
 import ro.drivingcoach.core.application.VehicleDraft
+import ro.drivingcoach.core.domain.Garage
 import ro.drivingcoach.core.domain.Powertrain
 import ro.drivingcoach.core.domain.VehicleDefinition
 import ro.drivingcoach.core.domain.VehicleInstance
@@ -51,6 +53,9 @@ fun GarageScreen(
     var editingVehicleId by rememberSaveable { mutableStateOf<String?>(null) }
     var transitionNeeded by rememberSaveable { mutableStateOf(false) }
     var outcomeMessage by remember { mutableStateOf<Int?>(null) }
+    var driverName by rememberSaveable { mutableStateOf("") }
+    var driverConsent by rememberSaveable { mutableStateOf(false) }
+    var driverMessage by remember { mutableStateOf<Int?>(null) }
 
     val garage = state.garage
     val editingVehicle = garage?.vehicles?.firstOrNull { it.id.value == editingVehicleId }
@@ -102,6 +107,33 @@ fun GarageScreen(
                             onAdapterSetup = openConnection,
                         )
                     }
+                }
+                // Drivers only matter once a vehicle exists. Keeping the section out of an empty garage also keeps
+                // the first "Add a vehicle" heading near the top of the list.
+                if (garage.vehicles.isNotEmpty()) {
+                    driverSection(
+                        garage = garage,
+                        name = driverName,
+                        consent = driverConsent,
+                        message = driverMessage,
+                        onName = { driverName = it },
+                        onConsent = { driverConsent = it },
+                        onSelect = { store.selectDriver(it) },
+                        onRevoke = { store.revokeDriver(it) },
+                        onAdd = {
+                            store.addDriver(driverName, driverConsent) { outcome ->
+                                when (outcome) {
+                                    is DriverOutcome.Saved -> {
+                                        driverName = ""
+                                        driverConsent = false
+                                        driverMessage = null
+                                    }
+                                    DriverOutcome.NeedsConsent -> driverMessage = R.string.driver_consent_required
+                                    is DriverOutcome.Rejected -> driverMessage = R.string.driver_save_failed
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -155,6 +187,69 @@ fun GarageScreen(
                 )
             }
         }
+    }
+}
+
+private fun LazyListScope.driverSection(
+    garage: Garage,
+    name: String,
+    consent: Boolean,
+    message: Int?,
+    onName: (String) -> Unit,
+    onConsent: (Boolean) -> Unit,
+    onSelect: (String?) -> Unit,
+    onRevoke: (String) -> Unit,
+    onAdd: () -> Unit,
+) {
+    item(key = "drivers-title") { SectionTitle(stringResource(R.string.drivers)) }
+    item(key = "drivers-note") { Text(stringResource(R.string.drivers_note), style = MaterialTheme.typography.bodySmall) }
+    val active = garage.drivers.filter { it.consentActive }
+    if (active.isEmpty()) item(key = "drivers-none") { Text(stringResource(R.string.no_drivers)) }
+    items(active, key = { "driver-${it.id}" }) { driver ->
+        val selected = garage.selection.driverId == driver.id
+        Surface(
+            modifier = Modifier.fillMaxWidth().testTag("driver-${driver.id}"),
+            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(driver.nickname, style = MaterialTheme.typography.titleMedium)
+                if (selected) Text(stringResource(R.string.selected), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (selected) {
+                        OutlinedButton(onClick = { onSelect(null) }, modifier = Modifier.testTag("driver-clear")) {
+                            Text(stringResource(R.string.driver_clear))
+                        }
+                    } else {
+                        Button(onClick = { onSelect(driver.id) }, modifier = Modifier.testTag("driver-select-${driver.id}")) {
+                            Text(stringResource(R.string.driver_select))
+                        }
+                    }
+                    OutlinedButton(onClick = { onRevoke(driver.id) }, modifier = Modifier.testTag("driver-revoke-${driver.id}")) {
+                        Text(stringResource(R.string.driver_revoke))
+                    }
+                }
+            }
+        }
+    }
+    item(key = "driver-name") {
+        OutlinedTextField(
+            name,
+            onName,
+            label = { Text(stringResource(R.string.driver_nickname)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("driver-name").semantics(mergeDescendants = true) {},
+        )
+    }
+    item(key = "driver-consent") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = consent, onCheckedChange = onConsent, modifier = Modifier.testTag("driver-consent"))
+            Text(stringResource(R.string.driver_consent), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    message?.let { item(key = "driver-message") { Text(stringResource(it)) } }
+    item(key = "driver-add") {
+        Button(onClick = onAdd, modifier = Modifier.testTag("driver-add")) { Text(stringResource(R.string.driver_add)) }
     }
 }
 
