@@ -6,7 +6,7 @@ import unittest
 
 from jsonschema import ValidationError
 
-from assets import analytics, connection, profiles, read_json, recording
+from assets import analytics, connection, fusion, profiles, read_json, recording
 
 
 class AssetTest(unittest.TestCase):
@@ -62,3 +62,14 @@ class AssetTest(unittest.TestCase):
         data["extra"] = 1
         with self.assertRaises(ValidationError):
             recording(json.dumps(data))
+
+    def test_fusion_gaps_and_reordering_stay_consistent_with_quality_limits(self):
+        for key, value in [("gnssMaxGapMillis", 900), ("reorderMillis", 1000), ("maxSpeedKmh", 50), ("gnssMaxSpeedAccuracyMps", 0)]:
+            data = json.loads(Path("config/fusion-v1.json").read_text())
+            data[key] = value
+            with self.assertRaises((ValueError, ValidationError)):
+                fusion(json.dumps(data))
+        data = json.loads(Path("config/fusion-v1.json").read_text())
+        data["extra"] = 1
+        with self.assertRaises(ValidationError):
+            fusion(json.dumps(data))

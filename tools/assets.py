@@ -110,8 +110,19 @@ def recording(text=None):
     print(f"Validated recording {data['version']}")
 
 
+def fusion(text=None):
+    data = read_json(Path("config/fusion-v1.json").read_text() if text is None else text)
+    schema(Path("config/fusion.schema.json")).validate(data)
+    quality = read_json(Path("config/analytics-v1.json").read_text())["quality"]
+    # The GNSS gap must not be tighter than the OBD gap, and reordering must stay under the OBD gap.
+    require(data["gnssMaxGapMillis"] >= quality["speedMaxGapSeconds"] * 1000, "GNSS gap shorter than OBD gap")
+    require(data["reorderMillis"] < quality["speedMaxGapSeconds"] * 1000, "Reorder allowance reaches the gap limit")
+    print(f"Validated fusion {data['version']}")
+
+
 def analytics(text=None):
     connection()
+    fusion()
     diagnostic_replay()
     recording()
     schema(Path("config/storage.schema.json")).validate(read_json(Path("config/storage-v1.json").read_text()))

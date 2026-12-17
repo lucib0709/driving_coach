@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "status": "experimental",
+  "reorderMillis": 250,
+  "gnssMaxGapMillis": 2500,
+  "gnssMaxSpeedAccuracyMps": 1.0,
+  "movingThresholdKmh": 1.0,
+  "maxSpeedKmh": 400
+}

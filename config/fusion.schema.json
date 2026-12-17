@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "status", "reorderMillis", "gnssMaxGapMillis", "gnssMaxSpeedAccuracyMps", "movingThresholdKmh", "maxSpeedKmh"],
+  "properties": {
+    "version": {"const": 1},
+    "status": {"enum": ["experimental", "validated"]},
+    "reorderMillis": {"type": "integer", "minimum": 0, "maximum": 2000},
+    "gnssMaxGapMillis": {"type": "integer", "minimum": 1000, "maximum": 10000},
+    "gnssMaxSpeedAccuracyMps": {"type": "number", "exclusiveMinimum": 0, "maximum": 5},
+    "movingThresholdKmh": {"type": "number", "minimum": 0, "maximum": 10},
+    "maxSpeedKmh": {"type": "number", "minimum": 100, "maximum": 500}
+  }
+}
