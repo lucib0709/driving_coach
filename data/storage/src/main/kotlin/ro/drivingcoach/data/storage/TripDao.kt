@@ -100,7 +100,8 @@ interface TripDao {
                 WHERE final.tripId = t.tripId AND final.batch = CASE WHEN final.segment = t.segment THEN t.cursor
                   ELSE (SELECT MAX(previous_batch.batch) FROM checkpoint previous_batch WHERE previous_batch.tripId = final.tripId AND previous_batch.segment = final.segment)
                 END) AS eventCount,
-               t.outcome, t.distanceMeters, t.rules, t.expired, t.quarantined
+               t.outcome, t.distanceMeters, t.rules, t.expired, t.quarantined,
+               t.fusedDistanceMeters, t.fusedObservedNanos, t.fusedUnknownNanos
         FROM trip t
         JOIN trip_segment initial_segment ON initial_segment.tripId = t.tripId AND initial_segment.segment = 1
         WHERE t.outcome IS NOT NULL AND initial_segment.utcMillis < :beforeUtc

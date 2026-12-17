@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.EventType
+import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.Origin
 import ro.drivingcoach.core.domain.Reading
@@ -27,6 +28,8 @@ internal class FakeStore(
     val opens = mutableListOf<String>()
     val checkpoints = mutableListOf<String>()
     val reattached = mutableListOf<Pair<String, String>>()
+    val fusions = mutableListOf<Pair<String, FusionSummary>>()
+    var failFusion = false
     val finishes = mutableListOf<Pair<String, TripOutcome>>()
     val rows = mutableListOf<Observation>()
     val events = mutableListOf<DrivingEvent>()
@@ -66,6 +69,14 @@ internal class FakeStore(
         at: Tick,
     ) {
         reattached += tripId to capabilityRevision
+    }
+
+    override suspend fun recordFusion(
+        tripId: String,
+        summary: FusionSummary,
+    ) {
+        check(!failFusion) { "store refused" }
+        fusions += tripId to summary
     }
 
     override suspend fun finish(
@@ -119,7 +130,10 @@ internal fun event(id: String): DrivingEvent = DrivingEvent(id, EventType.E01, 0
 
 internal class ScriptedAnalysis(
     private val fail: Boolean = false,
+    private val shadow: FusionSummary? = null,
 ) : SessionAnalysis {
+    override fun fusion(): FusionSummary? = shadow
+
     val seen = mutableListOf<Observation>()
     var resets = 0
 

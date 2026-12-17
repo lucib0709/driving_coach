@@ -20,7 +20,7 @@ Status of the current beta line. "Verified" means checked on a GitHub-hosted And
 | BLE, USB, OBDLink-specific transport | Not supported. Gated (012.2). |
 | Standard OBD-II reads | Allowlisted reads only. Support is discovered per vehicle at setup. |
 | Reconnect | Needs a matching private VIN fingerprint plus protocol, firmware and speed responder. Behavior with real adapters is unverified. |
-| Fault codes | Bundled synthetic replay only. Live parked fault-code reads are off: the session gate exists but stays closed until bench stillness calibration is supplied. |
+| Fault codes | Bundled synthetic replay only. Live parked fault-code reads are off: a default-off Developer Mode switch exists, but entry is refused until bench stillness calibration is supplied, and no live diagnostic request is connected in this build. |
 | Enhanced OEM and EV signals | Not enabled. Each needs reviewed variant evidence (H10). |
 
 ## Analysis
@@ -28,7 +28,7 @@ Status of the current beta line. "Verified" means checked on a GitHub-hosted And
 | Area | Status |
 |---|---|
 | Events | Speed-derived E01, E02, E03, E05, E10 with experimental thresholds. E04 and phone-derived motion stay off until a mounted-phone calibration is validated (H6). |
-| Source fusion | Deterministic engine exists. It is not yet used by the live recorder. |
+| Source fusion | Deterministic engine. A default-off Developer Mode switch runs it in shadow on OBD speed and stores a separate distance and coverage figure for comparison. It never changes events, scores or the primary distance. GNSS is not fed: no speed-accuracy signal is recorded yet. |
 | Scoring | Experimental anticipation report only. The overall score stays unassessed until lateral motion is qualified. |
 | Distance | Observed OBD speed only, never bridged over gaps. |
 

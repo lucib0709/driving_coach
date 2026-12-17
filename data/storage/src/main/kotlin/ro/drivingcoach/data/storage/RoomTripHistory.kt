@@ -2,6 +2,7 @@ package ro.drivingcoach.data.storage
 
 import androidx.room.withTransaction
 import ro.drivingcoach.core.domain.EventFeedback
+import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
@@ -18,7 +19,17 @@ data class HistoryRow(
     val rules: String,
     val expired: Boolean,
     val quarantined: Boolean,
+    val fusedDistanceMeters: Double? = null,
+    val fusedObservedNanos: Long? = null,
+    val fusedUnknownNanos: Long? = null,
 )
+
+private fun fusionOf(row: HistoryRow): FusionSummary? {
+    val distance = row.fusedDistanceMeters ?: return null
+    val observed = row.fusedObservedNanos ?: return null
+    val unknown = row.fusedUnknownNanos ?: return null
+    return runCatching { FusionSummary(distance, observed, unknown) }.getOrNull()
+}
 
 class RoomTripHistory(
     private val database: CoachDatabase,
@@ -42,6 +53,7 @@ class RoomTripHistory(
                 row.rules,
                 row.expired,
                 row.quarantined,
+                if (row.quarantined) null else fusionOf(row),
             )
         }
     }

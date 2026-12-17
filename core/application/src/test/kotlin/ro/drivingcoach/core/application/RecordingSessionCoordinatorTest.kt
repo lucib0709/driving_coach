@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InterruptedTrip
@@ -333,6 +334,24 @@ class RecordingSessionCoordinatorTest {
             assertEquals(0L, status.checkpointAgeNanos(Tick(1_000_000_000L)))
             assertFalse(status.degraded)
             coordinator.stop()
+        }
+
+    @Test
+    fun shadowFusionIsStoredOnEitherOutcomeAndNeverFailsTheTrip() =
+        runTest {
+            val summary = FusionSummary(120.0, 10_000_000_000L, 2_000_000_000L)
+            for (refuse in listOf(false, true)) {
+                val store = FakeStore().also { it.failFusion = refuse }
+                val coordinator =
+                    launched(backgroundScope, store, {
+                        PreparedSession("car", "adapter", FakeLease(), listOf(NamedSource("gps", emitThenHang(speed(10)))))
+                    }, analysis = { ScriptedAnalysis(shadow = summary) })
+                coordinator.start()
+                advanceTimeBy(1)
+                coordinator.stop()
+                assertEquals(if (refuse) emptyList() else listOf("trip-1" to summary), store.fusions)
+                assertEquals(listOf("trip-1" to TripOutcome.COMPLETED), store.finishes)
+            }
         }
 
     @Test

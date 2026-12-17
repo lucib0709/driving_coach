@@ -11,6 +11,7 @@ data class TripSummary(
     val rules: String,
     val rawExpired: Boolean,
     val quarantined: Boolean,
+    val fusion: FusionSummary? = null,
 )
 
 enum class EventFeedback { NECESSARY, FALSE_POSITIVE }

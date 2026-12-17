@@ -90,4 +90,11 @@
     <string name="feedback_more">Show more events</string>
     <string name="trip_reconnect">Reconnect automatically on this trip</string>
     <string name="trip_reconnect_detail">Allows private VIN comparison during this trip. Enroll the vehicle in parked adapter setup first.</string>
+    <string name="fusion_shadow">Compare fused distance (experimental)</string>
+    <string name="fusion_shadow_detail">Applies to the next trip with experimental speed events on. Records a separate distance figure for comparison. It never changes events or scores.</string>
+    <string name="parked_diagnostics">Parked diagnostics (experimental)</string>
+    <string name="parked_diagnostics_off">Off. No diagnostic request can be sent.</string>
+    <string name="parked_diagnostics_uncalibrated">On, but unavailable: the phone stillness check has not been calibrated, so every attempt is refused.</string>
+    <string name="parked_diagnostics_no_path">On, but unavailable: no live diagnostic request is connected in this build.</string>
+    <string name="history_fusion">Fused distance (experimental): %1$.2f km, %2$.0f%% of time covered</string>
 </resources>

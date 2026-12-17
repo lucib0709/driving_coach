@@ -1,0 +1,1093 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 6,
+    "identityHash": "9658caae8a47e86f50b85923dbb0e06a",
+    "entities": [
+      {
+        "tableName": "vehicle_instance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`instanceId` TEXT NOT NULL, `catalogId` TEXT NOT NULL, `catalogRevision` INTEGER NOT NULL, `catalogDigest` TEXT NOT NULL, `market` TEXT, `generation` TEXT, `modelYear` INTEGER, `engineCode` TEXT, `nickname` TEXT, PRIMARY KEY(`instanceId`))",
+        "fields": [
+          {
+            "fieldPath": "instanceId",
+            "columnName": "instanceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogId",
+            "columnName": "catalogId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogRevision",
+            "columnName": "catalogRevision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogDigest",
+            "columnName": "catalogDigest",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "market",
+            "columnName": "market",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "generation",
+            "columnName": "generation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "modelYear",
+            "columnName": "modelYear",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "engineCode",
+            "columnName": "engineCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nickname",
+            "columnName": "nickname",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "instanceId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_vehicle_instance_catalogId",
+            "unique": false,
+            "columnNames": [
+              "catalogId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_vehicle_instance_catalogId` ON `${TABLE_NAME}` (`catalogId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_driver",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`driverId` TEXT NOT NULL, `nickname` TEXT NOT NULL, `consentedAt` INTEGER, `revokedAt` INTEGER, PRIMARY KEY(`driverId`))",
+        "fields": [
+          {
+            "fieldPath": "driverId",
+            "columnName": "driverId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nickname",
+            "columnName": "nickname",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consentedAt",
+            "columnName": "consentedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revokedAt",
+            "columnName": "revokedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "driverId"
+          ]
+        }
+      },
+      {
+        "tableName": "adapter_binding",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`adapterId` TEXT NOT NULL, `routingId` TEXT NOT NULL, `firmware` TEXT, PRIMARY KEY(`adapterId`))",
+        "fields": [
+          {
+            "fieldPath": "adapterId",
+            "columnName": "adapterId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "routingId",
+            "columnName": "routingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firmware",
+            "columnName": "firmware",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "adapterId"
+          ]
+        }
+      },
+      {
+        "tableName": "garage_selection",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`singletonId` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `vehicleId` TEXT, `driverId` TEXT, `adapterId` TEXT, PRIMARY KEY(`singletonId`), FOREIGN KEY(`vehicleId`) REFERENCES `vehicle_instance`(`instanceId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`driverId`) REFERENCES `local_driver`(`driverId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`adapterId`) REFERENCES `adapter_binding`(`adapterId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "singletonId",
+            "columnName": "singletonId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vehicleId",
+            "columnName": "vehicleId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driverId",
+            "columnName": "driverId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "adapterId",
+            "columnName": "adapterId",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "singletonId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_garage_selection_vehicleId",
+            "unique": false,
+            "columnNames": [
+              "vehicleId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_garage_selection_vehicleId` ON `${TABLE_NAME}` (`vehicleId`)"
+          },
+          {
+            "name": "index_garage_selection_driverId",
+            "unique": false,
+            "columnNames": [
+              "driverId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_garage_selection_driverId` ON `${TABLE_NAME}` (`driverId`)"
+          },
+          {
+            "name": "index_garage_selection_adapterId",
+            "unique": false,
+            "columnNames": [
+              "adapterId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_garage_selection_adapterId` ON `${TABLE_NAME}` (`adapterId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "vehicle_instance",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "vehicleId"
+            ],
+            "referencedColumns": [
+              "instanceId"
+            ]
+          },
+          {
+            "table": "local_driver",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "driverId"
+            ],
+            "referencedColumns": [
+              "driverId"
+            ]
+          },
+          {
+            "table": "adapter_binding",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "adapterId"
+            ],
+            "referencedColumns": [
+              "adapterId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "selection_revision",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`revision` INTEGER NOT NULL, `vehicleId` TEXT, `catalogRevision` INTEGER, `catalogDigest` TEXT, `driverId` TEXT, `adapterId` TEXT, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`revision`))",
+        "fields": [
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vehicleId",
+            "columnName": "vehicleId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "catalogRevision",
+            "columnName": "catalogRevision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "catalogDigest",
+            "columnName": "catalogDigest",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driverId",
+            "columnName": "driverId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "adapterId",
+            "columnName": "adapterId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "changedAt",
+            "columnName": "changedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "revision"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_selection_revision_vehicleId",
+            "unique": false,
+            "columnNames": [
+              "vehicleId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_selection_revision_vehicleId` ON `${TABLE_NAME}` (`vehicleId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "trip",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` TEXT NOT NULL, `vehicleId` TEXT NOT NULL, `driverId` TEXT, `adapterId` TEXT NOT NULL, `selectionRevision` INTEGER NOT NULL, `profileRevision` INTEGER NOT NULL, `profileDigest` TEXT NOT NULL, `rules` TEXT NOT NULL, `decoder` TEXT NOT NULL, `algorithm` TEXT NOT NULL, `segment` INTEGER NOT NULL, `cursor` INTEGER NOT NULL, `outcome` TEXT, `closedUtc` INTEGER, `quarantined` INTEGER NOT NULL, `expired` INTEGER NOT NULL, `distanceMeters` REAL, `distanceSource` TEXT, `eligibleDistanceMeters` REAL, `eligibleMovingNanos` INTEGER, `fusedDistanceMeters` REAL, `fusedObservedNanos` INTEGER, `fusedUnknownNanos` INTEGER, PRIMARY KEY(`tripId`))",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vehicleId",
+            "columnName": "vehicleId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driverId",
+            "columnName": "driverId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "adapterId",
+            "columnName": "adapterId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selectionRevision",
+            "columnName": "selectionRevision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileRevision",
+            "columnName": "profileRevision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileDigest",
+            "columnName": "profileDigest",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rules",
+            "columnName": "rules",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "decoder",
+            "columnName": "decoder",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "algorithm",
+            "columnName": "algorithm",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment",
+            "columnName": "segment",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cursor",
+            "columnName": "cursor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "closedUtc",
+            "columnName": "closedUtc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "quarantined",
+            "columnName": "quarantined",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expired",
+            "columnName": "expired",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceMeters",
+            "columnName": "distanceMeters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "distanceSource",
+            "columnName": "distanceSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "eligibleDistanceMeters",
+            "columnName": "eligibleDistanceMeters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "eligibleMovingNanos",
+            "columnName": "eligibleMovingNanos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fusedDistanceMeters",
+            "columnName": "fusedDistanceMeters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fusedObservedNanos",
+            "columnName": "fusedObservedNanos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fusedUnknownNanos",
+            "columnName": "fusedUnknownNanos",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId"
+          ]
+        }
+      },
+      {
+        "tableName": "trip_segment",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` TEXT NOT NULL, `segment` INTEGER NOT NULL, `origin` INTEGER NOT NULL, `utcMillis` INTEGER NOT NULL, `capabilities` TEXT NOT NULL, `calibration` TEXT, PRIMARY KEY(`tripId`, `segment`), FOREIGN KEY(`tripId`) REFERENCES `trip`(`tripId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment",
+            "columnName": "segment",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "origin",
+            "columnName": "origin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utcMillis",
+            "columnName": "utcMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capabilities",
+            "columnName": "capabilities",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calibration",
+            "columnName": "calibration",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId",
+            "segment"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "trip",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId"
+            ],
+            "referencedColumns": [
+              "tripId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "checkpoint",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` TEXT NOT NULL, `segment` INTEGER NOT NULL, `batch` INTEGER NOT NULL, `atNanos` INTEGER NOT NULL, `firstSequence` INTEGER NOT NULL, `nextSequence` INTEGER NOT NULL, `measured` INTEGER NOT NULL, `missing` INTEGER NOT NULL, `dropped` INTEGER NOT NULL, `eventCount` INTEGER NOT NULL, `checksum` BLOB NOT NULL, PRIMARY KEY(`tripId`, `segment`, `batch`), FOREIGN KEY(`tripId`, `segment`) REFERENCES `trip_segment`(`tripId`, `segment`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment",
+            "columnName": "segment",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batch",
+            "columnName": "batch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atNanos",
+            "columnName": "atNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstSequence",
+            "columnName": "firstSequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextSequence",
+            "columnName": "nextSequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "measured",
+            "columnName": "measured",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missing",
+            "columnName": "missing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dropped",
+            "columnName": "dropped",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventCount",
+            "columnName": "eventCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "checksum",
+            "columnName": "checksum",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId",
+            "segment",
+            "batch"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "trip_segment",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId",
+              "segment"
+            ],
+            "referencedColumns": [
+              "tripId",
+              "segment"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "raw_chunk",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` TEXT NOT NULL, `segment` INTEGER NOT NULL, `batch` INTEGER NOT NULL, `encoding` INTEGER NOT NULL, `payload` BLOB NOT NULL, PRIMARY KEY(`tripId`, `segment`, `batch`), FOREIGN KEY(`tripId`, `segment`, `batch`) REFERENCES `checkpoint`(`tripId`, `segment`, `batch`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment",
+            "columnName": "segment",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batch",
+            "columnName": "batch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encoding",
+            "columnName": "encoding",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payload",
+            "columnName": "payload",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId",
+            "segment",
+            "batch"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "checkpoint",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId",
+              "segment",
+              "batch"
+            ],
+            "referencedColumns": [
+              "tripId",
+              "segment",
+              "batch"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "gap",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` TEXT NOT NULL, `segment` INTEGER NOT NULL, `batch` INTEGER NOT NULL, `position` INTEGER NOT NULL, `source` TEXT NOT NULL, `fromNanos` INTEGER NOT NULL, `untilNanos` INTEGER, `reason` TEXT NOT NULL, `dropped` INTEGER, `uncertain` INTEGER NOT NULL, PRIMARY KEY(`tripId`, `segment`, `batch`, `position`), FOREIGN KEY(`tripId`, `segment`, `batch`) REFERENCES `checkpoint`(`tripId`, `segment`, `batch`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment",
+            "columnName": "segment",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batch",
+            "columnName": "batch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromNanos",
+            "columnName": "fromNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "untilNanos",
+            "columnName": "untilNanos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dropped",
+            "columnName": "dropped",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "uncertain",
+            "columnName": "uncertain",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId",
+            "segment",
+            "batch",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "checkpoint",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId",
+              "segment",
+              "batch"
+            ],
+            "referencedColumns": [
+              "tripId",
+              "segment",
+              "batch"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "event_delta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` TEXT NOT NULL, `segment` INTEGER NOT NULL, `batch` INTEGER NOT NULL, `position` INTEGER NOT NULL, `evidence` BLOB NOT NULL, PRIMARY KEY(`tripId`, `segment`, `batch`, `position`), FOREIGN KEY(`tripId`, `segment`, `batch`) REFERENCES `checkpoint`(`tripId`, `segment`, `batch`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment",
+            "columnName": "segment",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batch",
+            "columnName": "batch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evidence",
+            "columnName": "evidence",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId",
+            "segment",
+            "batch",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "checkpoint",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId",
+              "segment",
+              "batch"
+            ],
+            "referencedColumns": [
+              "tripId",
+              "segment",
+              "batch"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "event_feedback",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ordinal` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tripId` TEXT NOT NULL, `eventKey` TEXT NOT NULL, `kind` TEXT, `utcMillis` INTEGER NOT NULL, FOREIGN KEY(`tripId`) REFERENCES `trip`(`tripId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "ordinal",
+            "columnName": "ordinal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventKey",
+            "columnName": "eventKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "utcMillis",
+            "columnName": "utcMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "ordinal"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_event_feedback_tripId_eventKey",
+            "unique": false,
+            "columnNames": [
+              "tripId",
+              "eventKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_event_feedback_tripId_eventKey` ON `${TABLE_NAME}` (`tripId`, `eventKey`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "trip",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId"
+            ],
+            "referencedColumns": [
+              "tripId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "capability_revision",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ordinal` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `revision` TEXT NOT NULL, `previous` TEXT, `vehicleId` TEXT NOT NULL, `adapterId` TEXT NOT NULL, `selectionRevision` INTEGER NOT NULL, `profileRevision` INTEGER NOT NULL, `profileDigest` TEXT NOT NULL, `protocol` TEXT, `firmwareDigest` TEXT, `decoder` TEXT NOT NULL, `utcMillis` INTEGER NOT NULL, `elapsedNanos` INTEGER NOT NULL, `throughputHz` REAL, `invalidated` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "ordinal",
+            "columnName": "ordinal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previous",
+            "columnName": "previous",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "vehicleId",
+            "columnName": "vehicleId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "adapterId",
+            "columnName": "adapterId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selectionRevision",
+            "columnName": "selectionRevision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileRevision",
+            "columnName": "profileRevision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileDigest",
+            "columnName": "profileDigest",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "protocol",
+            "columnName": "protocol",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "firmwareDigest",
+            "columnName": "firmwareDigest",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "decoder",
+            "columnName": "decoder",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utcMillis",
+            "columnName": "utcMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elapsedNanos",
+            "columnName": "elapsedNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "throughputHz",
+            "columnName": "throughputHz",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "invalidated",
+            "columnName": "invalidated",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "ordinal"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_capability_revision_revision",
+            "unique": true,
+            "columnNames": [
+              "revision"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_capability_revision_revision` ON `${TABLE_NAME}` (`revision`)"
+          },
+          {
+            "name": "index_capability_revision_vehicleId_ordinal",
+            "unique": false,
+            "columnNames": [
+              "vehicleId",
+              "ordinal"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_capability_revision_vehicleId_ordinal` ON `${TABLE_NAME}` (`vehicleId`, `ordinal`)"
+          }
+        ]
+      },
+      {
+        "tableName": "capability_signal",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`revision` TEXT NOT NULL, `signal` TEXT NOT NULL, `responders` TEXT NOT NULL, `status` TEXT NOT NULL, `previousStatus` TEXT, `changed` INTEGER NOT NULL, `lastValidNanos` INTEGER, `freshnessNanos` INTEGER NOT NULL, `latencyNanos` INTEGER, `hz` REAL, `minimumHz` REAL NOT NULL, PRIMARY KEY(`revision`, `signal`), FOREIGN KEY(`revision`) REFERENCES `capability_revision`(`revision`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signal",
+            "columnName": "signal",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "responders",
+            "columnName": "responders",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previousStatus",
+            "columnName": "previousStatus",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "changed",
+            "columnName": "changed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastValidNanos",
+            "columnName": "lastValidNanos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "freshnessNanos",
+            "columnName": "freshnessNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latencyNanos",
+            "columnName": "latencyNanos",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hz",
+            "columnName": "hz",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "minimumHz",
+            "columnName": "minimumHz",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "revision",
+            "signal"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "capability_revision",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "revision"
+            ],
+            "referencedColumns": [
+              "revision"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9658caae8a47e86f50b85923dbb0e06a')"
+    ]
+  }
+}

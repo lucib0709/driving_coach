@@ -11,7 +11,7 @@ This checklist qualifies a **software** candidate only. It makes no release clai
 | Toolchain | Gradle 8.11.1, AGP 8.10.1, Kotlin 2.2.21, KSP 2.2.21-2.0.4, Room 2.7.2, Compose BOM 2025.06.01, JDK 21 | `gradle/libs.versions.toml`, wrapper |
 | Dependencies | Strict per-module lockfiles and `gradle/verification-metadata.xml` | `--dependency-verification strict` in every CI command |
 | Bundled data | 25 JSON files under `assets/config` and `assets/vehicle-profiles`, hash-checked against the repository | `verifyBundledAssets` |
-| Database | Room schema versions 1 to 5 exported under `data/storage/schemas`, additive auto-migrations | `JournalTest`, schema export |
+| Database | Room schema versions 1 to 6 exported under `data/storage/schemas`, additive auto-migrations | `JournalTest`, schema export |
 
 Change any of these only with a ledger entry. A change of `versionCode` also needs a plan for upgrading from the previous debug signature, which cannot update across different keys.
 

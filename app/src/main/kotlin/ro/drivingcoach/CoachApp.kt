@@ -89,6 +89,8 @@ fun CoachApp(graph: AppGraph) {
     var health by remember { mutableStateOf<InstanceId?>(null) }
     var developer by remember(graph) { mutableStateOf(graph.developerMode()) }
     var events by remember(graph) { mutableStateOf(graph.experimentalEvents()) }
+    var fusion by remember(graph) { mutableStateOf(graph.fusionShadow()) }
+    var diagnostics by remember(graph) { mutableStateOf(graph.parkedDiagnostics()) }
     val scope = rememberCoroutineScope()
     val garage = remember(graph) { GarageStore(graph.garageService, scope) }
 
@@ -214,6 +216,35 @@ fun CoachApp(graph: AppGraph) {
                                     },
                                 )
                                 if (developer) {
+                                    Text(stringResource(R.string.fusion_shadow))
+                                    Text(stringResource(R.string.fusion_shadow_detail))
+                                    Switch(
+                                        checked = fusion,
+                                        onCheckedChange = {
+                                            fusion = it
+                                            graph.setFusionShadow(it)
+                                        },
+                                        enabled = !serviceBusy,
+                                    )
+                                    Text(stringResource(R.string.parked_diagnostics))
+                                    Switch(
+                                        checked = diagnostics,
+                                        onCheckedChange = {
+                                            diagnostics = it
+                                            graph.setParkedDiagnostics(it)
+                                        },
+                                        enabled = !serviceBusy,
+                                    )
+                                    val readiness = if (diagnostics) graph.diagnosticsReadiness() else DiagnosticsReadiness.OFF
+                                    Text(
+                                        stringResource(
+                                            when (readiness) {
+                                                DiagnosticsReadiness.OFF -> R.string.parked_diagnostics_off
+                                                DiagnosticsReadiness.UNCALIBRATED -> R.string.parked_diagnostics_uncalibrated
+                                                DiagnosticsReadiness.NO_PROBE_PATH -> R.string.parked_diagnostics_no_path
+                                            },
+                                        ),
+                                    )
                                     OutlinedButton(
                                         onClick = {
                                             showCodes = true

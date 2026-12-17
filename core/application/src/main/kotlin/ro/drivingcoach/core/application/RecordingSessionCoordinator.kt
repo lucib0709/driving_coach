@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InterruptedTrip
@@ -75,6 +76,9 @@ interface SessionAnalysis {
     fun usedForAnalysis(observation: Observation): Boolean = false
 
     fun finish(): List<DrivingEvent> = emptyList()
+
+    // Shadow exposure for the trip, when the optional fusion path is on.
+    fun fusion(): FusionSummary? = null
 
     // Called after any gap or source loss, so no episode spans invalid data.
     fun reset()
@@ -532,6 +536,15 @@ class RecordingSessionCoordinator(
                     emptyList()
                 }
             if (closing.isNotEmpty()) store.appendClosingEvents(session.tripId, closing)
+            runCatching { session.analysis.fusion() }.getOrNull()?.let { summary ->
+                try {
+                    store.recordFusion(session.tripId, summary)
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (_: Exception) {
+                    // The shadow figure is optional. Losing it must not fail the trip.
+                }
+            }
             store.finish(session.tripId, outcome)
             state.value =
                 when (outcome) {

@@ -1,8 +1,12 @@
 package ro.drivingcoach
 
+import ro.drivingcoach.core.analytics.SpeedFusion
+import ro.drivingcoach.core.analytics.SpeedPoint
+import ro.drivingcoach.core.analytics.SpeedSource
 import ro.drivingcoach.core.analytics.StandardSpeedAnalysis
 import ro.drivingcoach.core.application.SessionAnalysis
 import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.MountState
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.Origin
@@ -13,11 +17,13 @@ import ro.drivingcoach.core.domain.Telemetry
 internal class SpeedEventInput(
     private val analysis: StandardSpeedAnalysis,
     private val mount: MountInput,
+    private val fusion: SpeedFusion? = null,
 ) : SessionAnalysis {
     override val mountState get() = mount.state
 
     private var tracedMount: MountState? = null
     private var eligibleAt: Long? = null
+    private var lastFused = 0L
 
     override fun accept(observation: Observation): List<DrivingEvent> {
         eligibleAt = null
@@ -30,7 +36,13 @@ internal class SpeedEventInput(
             reset()
             return emptyList()
         }
-        val events = analysis.accept(sent + (sample.at.nanos - sent) / 2, value.value)
+        val midpoint = sent + (sample.at.nanos - sent) / 2
+        // Shadow path: it observes the same qualified speed and never changes the events below.
+        fusion?.let {
+            lastFused = midpoint
+            runCatching { it.accept(SpeedPoint(midpoint, value.value, SpeedSource.OBD)) }
+        }
+        val events = analysis.accept(midpoint, value.value)
         if (analysis.acceptedMotion) eligibleAt = sample.at.nanos
         return events
     }
@@ -47,7 +59,15 @@ internal class SpeedEventInput(
 
     override fun finish(): List<DrivingEvent> = analysis.finish()
 
+    override fun fusion(): FusionSummary? {
+        val engine = fusion ?: return null
+        engine.finish()
+        val exposure = engine.exposure()
+        return FusionSummary(exposure.distanceMeters, exposure.observedNanos, exposure.unknownNanos)
+    }
+
     override fun reset() {
+        fusion?.breakAt(lastFused)
         analysis.reset()
         mount.reset()
     }

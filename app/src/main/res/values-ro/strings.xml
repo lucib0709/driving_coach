@@ -89,4 +89,11 @@
     <string name="feedback_more">Afișează mai multe evenimente</string>
     <string name="trip_reconnect">Reconectează automat în această cursă</string>
     <string name="trip_reconnect_detail">Permite compararea locală a seriei VIN pe durata cursei. Înregistrează vehiculul mai întâi în configurarea adaptorului, cu mașina parcată.</string>
+    <string name="fusion_shadow">Compară distanța fuzionată (experimental)</string>
+    <string name="fusion_shadow_detail">Se aplică următoarei curse cu evenimentele experimentale de viteză pornite. Înregistrează o distanță separată, pentru comparație. Nu modifică evenimentele sau scorurile.</string>
+    <string name="parked_diagnostics">Diagnostic cu mașina parcată (experimental)</string>
+    <string name="parked_diagnostics_off">Oprit. Nu se poate trimite nicio cerere de diagnostic.</string>
+    <string name="parked_diagnostics_uncalibrated">Pornit, dar indisponibil: verificarea de imobilitate a telefonului nu este calibrată, deci orice încercare este refuzată.</string>
+    <string name="parked_diagnostics_no_path">Pornit, dar indisponibil: în această versiune nu este conectată nicio cerere de diagnostic live.</string>
+    <string name="history_fusion">Distanță fuzionată (experimental): %1$.2f km, %2$.0f%% din timp acoperit</string>
 </resources>

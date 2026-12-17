@@ -6,7 +6,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import ro.drivingcoach.core.analytics.FusionRules
 import ro.drivingcoach.core.analytics.MountCalibration
+import ro.drivingcoach.core.analytics.SpeedFusion
 import ro.drivingcoach.core.analytics.StandardSpeedAnalysis
 import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.GarageService
@@ -24,6 +26,7 @@ import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.LinkException
 import ro.drivingcoach.core.domain.LinkFailure
 import ro.drivingcoach.core.domain.Powertrain
+import ro.drivingcoach.core.domain.RuleSet
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.SetupTarget
 import ro.drivingcoach.core.domain.TripRevisions
@@ -44,6 +47,8 @@ import ro.drivingcoach.data.vehiclecatalog.BundledCatalog
 import ro.drivingcoach.data.vehiclecatalog.RuleDecoder
 import ro.drivingcoach.platform.recording.SessionFactory
 import java.util.UUID
+
+enum class DiagnosticsReadiness { OFF, UNCALIBRATED, NO_PROBE_PATH }
 
 class AppGraph(
     private val context: Context,
@@ -172,6 +177,7 @@ class AppGraph(
                 }
             val decoder = requireNotNull(frame.snapshot.decoder)
             val experimental = experimentalEvents()
+            val shadowFusion = fusionShadow()
             val mount = capture.getJSONObject("mount")
             val algorithm = if (experimental) "speed-experimental-v1" else "capture-only"
             val revisions =
@@ -207,7 +213,11 @@ class AppGraph(
                                 mount.getDouble("directionCosine"),
                                 mount.getInt("directionSamples"),
                             )
-                        SpeedEventInput(StandardSpeedAnalysis(rules), MountInput(calibration))
+                        SpeedEventInput(
+                            StandardSpeedAnalysis(rules),
+                            MountInput(calibration),
+                            if (shadowFusion) fusionEngine(rules) else null,
+                        )
                     } else {
                         SessionAnalysis.None
                     }
@@ -253,6 +263,51 @@ class AppGraph(
 
     fun setDeveloperMode(enabled: Boolean) {
         preferences.edit().putBoolean("developer_mode", enabled).apply()
+    }
+
+    // Default off. Runs beside the primary analysis and only stores a separate figure for comparison.
+    fun fusionShadow() = preferences.getBoolean("fusion_shadow", false)
+
+    fun setFusionShadow(enabled: Boolean) {
+        preferences.edit().putBoolean("fusion_shadow", enabled).apply()
+    }
+
+    private fun fusionEngine(rules: RuleSet): SpeedFusion {
+        val config =
+            context.assets
+                .open("config/fusion-v1.json")
+                .bufferedReader()
+                .use { JSONObject(it.readText()) }
+        check(config.getInt("version") == 1)
+        return SpeedFusion(
+            FusionRules(
+                config.getLong("reorderMillis") * 1_000_000L,
+                (rules.quality.speedMaxGapSeconds * 1e9).toLong(),
+                config.getLong("gnssMaxGapMillis") * 1_000_000L,
+                config.getDouble("gnssMaxSpeedAccuracyMps"),
+                config.getDouble("movingThresholdKmh"),
+                config.getDouble("maxSpeedKmh"),
+            ),
+        )
+    }
+
+    // Default off. Even when switched on, entry stays closed until bench calibration supplies a stillness limit,
+    // and no live probe path is connected yet.
+    fun parkedDiagnostics() = preferences.getBoolean("parked_diagnostics", false)
+
+    fun setParkedDiagnostics(enabled: Boolean) {
+        preferences.edit().putBoolean("parked_diagnostics", enabled).apply()
+    }
+
+    fun diagnosticsReadiness(): DiagnosticsReadiness {
+        if (!parkedDiagnostics()) return DiagnosticsReadiness.OFF
+        val config =
+            context.assets
+                .open("config/diagnostics-v1.json")
+                .bufferedReader()
+                .use { JSONObject(it.readText()) }
+        check(config.getInt("version") == 1)
+        return if (config.isNull("imuStillVarianceLimit")) DiagnosticsReadiness.UNCALIBRATED else DiagnosticsReadiness.NO_PROBE_PATH
     }
 
     fun experimentalEvents() = preferences.getBoolean("experimental_events", true)

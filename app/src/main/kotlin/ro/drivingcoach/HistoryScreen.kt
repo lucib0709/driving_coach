@@ -164,6 +164,11 @@ internal fun HistoryScreen(
                     row.observedNanos?.let { Text(stringResource(R.string.history_minutes, it / 60_000_000_000.0)) }
                     row.distanceMeters?.let { Text(stringResource(R.string.history_distance, it / 1000.0)) }
                     row.eventCount?.let { Text(stringResource(R.string.history_events, it)) }
+                    row.fusion?.let {
+                        val span = it.observedNanos + it.unknownNanos
+                        val coverage = if (span == 0L) 0.0 else it.observedNanos * 100.0 / span
+                        Text(stringResource(R.string.history_fusion, it.distanceMeters / 1000.0, coverage))
+                    }
                     OutlinedButton(onClick = { details = row }) { Text(stringResource(R.string.history_report)) }
                     if (row.rawExpired || row.quarantined) Text(stringResource(R.string.history_limited))
                     OutlinedButton(

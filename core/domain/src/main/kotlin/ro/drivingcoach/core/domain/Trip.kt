@@ -32,10 +32,27 @@ interface TripStore {
         at: Tick,
     ): Unit = error("reconnect is unavailable")
 
+    // Optional shadow exposure from source fusion. Stores that do not keep it ignore it.
+    suspend fun recordFusion(
+        tripId: String,
+        summary: FusionSummary,
+    ) = Unit
+
     suspend fun finish(
         tripId: String,
         outcome: TripOutcome,
     )
+}
+
+// Distance and time accounting from the experimental fusion path. It never replaces the primary distance.
+data class FusionSummary(
+    val distanceMeters: Double,
+    val observedNanos: Long,
+    val unknownNanos: Long,
+) {
+    init {
+        require(distanceMeters.isFinite() && distanceMeters >= 0 && observedNanos >= 0 && unknownNanos >= 0)
+    }
 }
 
 enum class TripOutcome { COMPLETED, INTERRUPTED }

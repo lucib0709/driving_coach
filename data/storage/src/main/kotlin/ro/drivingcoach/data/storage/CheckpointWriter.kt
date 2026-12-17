@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.Origin
@@ -36,6 +37,7 @@ class CheckpointWriter(
     private var accepting: String? = null
     private var queue = Buffer()
     private var pending: Buffer? = null
+    private var fusion: FusionSummary? = null
     private var previous: CheckpointEntity? = null
     private var usedBytes = 0L
     private var activeSegment = 1L
@@ -314,6 +316,16 @@ class CheckpointWriter(
         pending = null
     }
 
+    override suspend fun recordFusion(
+        tripId: String,
+        summary: FusionSummary,
+    ) {
+        synchronized(monitor) {
+            check(accepting == tripId)
+            fusion = summary
+        }
+    }
+
     override suspend fun finish(
         tripId: String,
         outcome: TripOutcome,
@@ -330,7 +342,18 @@ class CheckpointWriter(
         } finally {
             db.withTransaction {
                 val trip = checkNotNull(dao.trip(tripId))
-                dao.update(trip.copy(outcome = terminal.name, closedUtc = now))
+                val shadow = synchronized(monitor) { fusion.also { fusion = null } }
+                dao.update(
+                    trip.copy(
+                        outcome = terminal.name,
+                        closedUtc = now,
+                        // A resumed trip keeps what earlier segments measured.
+                        fusedDistanceMeters =
+                            shadow?.let { (trip.fusedDistanceMeters ?: 0.0) + it.distanceMeters } ?: trip.fusedDistanceMeters,
+                        fusedObservedNanos = shadow?.let { (trip.fusedObservedNanos ?: 0L) + it.observedNanos } ?: trip.fusedObservedNanos,
+                        fusedUnknownNanos = shadow?.let { (trip.fusedUnknownNanos ?: 0L) + it.unknownNanos } ?: trip.fusedUnknownNanos,
+                    ),
+                )
             }
         }
         db.expire(now, policy)
