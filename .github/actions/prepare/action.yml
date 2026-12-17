@@ -29,9 +29,9 @@ runs:
         ./gradlew --version
         # Project configuration resolves the KSP plugin marker. That resolution has failed transiently on hosted runners,
         # so warm it here with a bounded retry; every job that follows reuses the warmed Gradle cache.
-        for attempt in 1 2 3; do
+        for attempt in 1 2 3 4; do
           if timeout --kill-after=30 600 ./gradlew help --console=plain; then break; fi
-          if [ "$attempt" = 3 ]; then exit 1; fi
+          if [ "$attempt" = 4 ]; then exit 1; fi
           echo "Gradle configuration attempt $attempt failed; retrying"
-          sleep 20
+          sleep 60
         done

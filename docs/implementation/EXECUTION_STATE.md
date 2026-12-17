@@ -363,3 +363,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Run 49994612593 on `68ae6a7`: `checks` and the API 26 job passed. The API 36 job failed at `./gradlew :app:connectedDebugAndroidTest` with the transient KSP plugin-resolution error. `build` and `verify-download` were skipped.
 - Same error class as the earlier `checks` and `build` failures. It is intermittent on hosted runners and occurs in whichever job configures Gradle first.
 - Fix: the `prepare` action now warms project configuration with `./gradlew help` under a bounded retry (three attempts, 20 s pause, 10-minute cap). Every later job reuses the warmed cache. No check is skipped or weakened.
+
+## B44 · 002.3 hosted run 49995406176 · 2026-12-17
+
+- Run 49995406176 on `220f886`: `checks` failed all three configuration attempts on the KSP plugin-resolution error. The retry window was about one minute, which was too short for this outage.
+- API 26 ran all 17 tests. The only failure was `SmokeTest.catalogAndNavigationSurviveRecreation`, which timed out after 10 s waiting for the "Add a vehicle" heading on the slower emulator. API 36 passed all 17.
+- Fix: the smoke-test wait is 30 s, matching the garage tests. The prepare retry is four attempts with a 60 s pause (about four minutes in total), and each attempt is capped at 10 minutes.

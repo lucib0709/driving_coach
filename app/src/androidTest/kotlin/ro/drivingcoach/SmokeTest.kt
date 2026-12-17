@@ -18,7 +18,7 @@ class SmokeTest {
         compose.onNodeWithTag("start").performScrollTo().performClick()
         // The catalog loads asynchronously. Wait for the section heading, which renders once the catalog is ready.
         compose.waitUntil(
-            10_000,
+            30_000,
         ) {
             compose
                 .onAllNodes(
