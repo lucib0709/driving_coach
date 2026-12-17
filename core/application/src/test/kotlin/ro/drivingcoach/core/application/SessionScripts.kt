@@ -26,6 +26,7 @@ internal class FakeStore(
 
     val opens = mutableListOf<String>()
     val checkpoints = mutableListOf<String>()
+    val reattached = mutableListOf<Pair<String, String>>()
     val finishes = mutableListOf<Pair<String, TripOutcome>>()
     val rows = mutableListOf<Observation>()
     val events = mutableListOf<DrivingEvent>()
@@ -57,6 +58,14 @@ internal class FakeStore(
         writes++
         if (writes >= failCheckpointAt) throw IllegalStateException("disk full")
         checkpoints += tripId
+    }
+
+    override suspend fun startReconnectedSegment(
+        tripId: String,
+        capabilityRevision: String,
+        at: Tick,
+    ) {
+        reattached += tripId to capabilityRevision
     }
 
     override suspend fun finish(

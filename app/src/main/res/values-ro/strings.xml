@@ -87,4 +87,6 @@
     <string name="feedback_false">Detecție incorectă</string>
     <string name="feedback_undo">Anulează adnotarea</string>
     <string name="feedback_more">Afișează mai multe evenimente</string>
+    <string name="trip_reconnect">Reconectează automat în această cursă</string>
+    <string name="trip_reconnect_detail">Permite compararea locală a seriei VIN pe durata cursei. Înregistrează vehiculul mai întâi în configurarea adaptorului, cu mașina parcată.</string>
 </resources>

@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -16,6 +17,7 @@ import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.Observation
+import ro.drivingcoach.core.domain.RecordingLinkUpdate
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.SourceState
 import ro.drivingcoach.core.domain.StartResult
@@ -34,6 +36,59 @@ class RecordingSessionCoordinatorTest {
         val next = ids()
         return RecordingSessionCoordinator(store, FixedClock(), IdSource { next() }, scope)
     }
+
+    @Test
+    fun reconnectRemainsOneTripAndWritesABoundaryBeforeNewData() =
+        runTest {
+            val store = FakeStore()
+            val recorder = coordinator(backgroundScope, store)
+            val vehicle =
+                NamedSource.vehicleLink(
+                    flow {
+                        emit(RecordingLinkUpdate.Reconnecting)
+                        delay(500)
+                        emit(RecordingLinkUpdate.Reattached("revalidated"))
+                        emit(RecordingLinkUpdate.Sample(Observation("obd", speed(1_100_000_000L))))
+                        awaitCancellation()
+                    },
+                )
+            recorder.start("car", "adapter", FakeLease(), listOf(vehicle, NamedSource("phone", neverEnding)))
+            advanceTimeBy(1)
+            val degraded = recorder.status.value as RecordingStatus.Recording
+            assertEquals(SourceState.RECONNECTING, degraded.sources.getValue("obd").state)
+            assertEquals(setOf("phone"), degraded.liveSources)
+            assertEquals(GapReason.DISCONNECTED, (store.rows.single().telemetry as Telemetry.Gap).reason)
+            advanceTimeBy(500)
+            assertEquals(listOf("trip-1"), store.opens)
+            assertEquals(listOf("trip-1" to "revalidated"), store.reattached)
+            assertEquals(2, store.rows.size)
+            assertEquals(SourceState.LIVE, (recorder.status.value as RecordingStatus.Recording).sources.getValue("obd").state)
+            recorder.stop()
+        }
+
+    @Test
+    fun stopDuringBackoffInterruptsAndRejectsLateAttachment() =
+        runTest {
+            val store = FakeStore()
+            val lease = FakeLease()
+            val recorder = coordinator(backgroundScope, store)
+            val vehicle =
+                NamedSource.vehicleLink(
+                    flow {
+                        emit(RecordingLinkUpdate.Reconnecting)
+                        delay(500)
+                        emit(RecordingLinkUpdate.Reattached("too-late"))
+                        awaitCancellation()
+                    },
+                )
+            recorder.start("car", "adapter", lease, listOf(vehicle))
+            advanceTimeBy(1)
+            recorder.stop()
+            advanceTimeBy(1_000)
+            assertEquals(listOf("trip-1" to TripOutcome.INTERRUPTED), store.finishes)
+            assertTrue(store.reattached.isEmpty())
+            assertEquals(1, lease.releases)
+        }
 
     @Test
     fun repeatedStartCreatesOneTripAndOneCollectorPerSource() =

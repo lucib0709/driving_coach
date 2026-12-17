@@ -3,10 +3,12 @@ package ro.drivingcoach.data.obd
 import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
+import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.SetupSource
 import ro.drivingcoach.core.domain.SetupTarget
 import ro.drivingcoach.core.domain.StandardRead
@@ -71,9 +73,13 @@ class ConnectionSources(
             directory::socket,
             { id, bytes -> IdentityVault(context).compare(id, bytes) },
             SystemClock::elapsedRealtimeNanos,
+            verify = { id, bytes -> IdentityVault(context).compare(id, bytes, enroll = false) },
         )
 
-    fun record(target: SetupTarget) = liveSource().record(target)
+    suspend fun record(
+        target: SetupTarget,
+        block: suspend ((Boolean) -> Flow<SetupFrame>) -> Unit,
+    ) = liveSource().record(target, block)
 
     fun source(demo: Boolean): SetupSource =
         object : SetupSource {

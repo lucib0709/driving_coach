@@ -88,4 +88,6 @@
     <string name="feedback_false">Incorrect detection</string>
     <string name="feedback_undo">Undo annotation</string>
     <string name="feedback_more">Show more events</string>
+    <string name="trip_reconnect">Reconnect automatically on this trip</string>
+    <string name="trip_reconnect_detail">Allows private VIN comparison during this trip. Enroll the vehicle in parked adapter setup first.</string>
 </resources>

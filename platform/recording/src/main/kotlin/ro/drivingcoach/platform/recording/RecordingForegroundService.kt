@@ -181,6 +181,13 @@ class RecordingForegroundService : Service() {
         }
         var nextRefresh = 0L
         while (true) {
+            if (Build.VERSION.SDK_INT >= 31 &&
+                control.status.value is RecordingStatus.Recording &&
+                checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                control.interrupt("Bluetooth permission revoked")
+                return
+            }
             wake.tick(healthy())
             val now = SystemClock.elapsedRealtime()
             if (now >= nextRefresh) {

@@ -115,6 +115,22 @@ class ElmTelemetrySourceTest {
         }
 
     @Test
+    fun onlyAConsentedActiveRecordingLeaseMayReadIdentityForRevalidation() =
+        runTest {
+            val wire = CountingWire()
+            val ordinary = arbiter.grant(LeaseMode.RECORDING, target.adapterId)
+            assertTrue(runCatching { arbiter.setup(ordinary, SetupRead.IDENTITY, false, true, wire) }.isFailure)
+            arbiter.revoke(ordinary)
+            val consented = arbiter.grant(LeaseMode.RECORDING, target.adapterId, verifyRecordingIdentity = true)
+            assertTrue(runCatching { arbiter.setup(consented, SetupRead.IDENTITY, false, false, wire) }.isFailure)
+            arbiter.setup(consented, SetupRead.IDENTITY, false, true, wire)
+            assertTrue(runCatching { arbiter.grant(LeaseMode.FOREGROUND_SETUP, target.adapterId) }.isFailure)
+            arbiter.revoke(consented)
+            assertTrue(runCatching { arbiter.setup(consented, SetupRead.IDENTITY, false, true, wire) }.isFailure)
+            assertEquals(1, wire.frames.size)
+        }
+
+    @Test
     fun verifiesOnlyAdvertisedSignalsAndStopsOnCancellation() =
         runTest {
             val socket = Script(listOf("OK", "OK", "SYNTHETIC", "A0", "410000080001", "A3", "412000000000", "410D25", "410D28"))

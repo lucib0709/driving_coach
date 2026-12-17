@@ -26,6 +26,12 @@ interface TripStore {
         at: Tick,
     )
 
+    suspend fun startReconnectedSegment(
+        tripId: String,
+        capabilityRevision: String,
+        at: Tick,
+    ): Unit = error("reconnect is unavailable")
+
     suspend fun finish(
         tripId: String,
         outcome: TripOutcome,
@@ -34,7 +40,7 @@ interface TripStore {
 
 enum class TripOutcome { COMPLETED, INTERRUPTED }
 
-enum class SourceState { LIVE, LOST }
+enum class SourceState { LIVE, LOST, RECONNECTING }
 
 enum class MountState { PARKED_WINDOW, STRAIGHT_MOVEMENT, ESTIMATED, INVALIDATED }
 

@@ -105,6 +105,8 @@ def recording(text=None):
     # The lock must always expire on its own, and renewal must leave time to run before expiry.
     require(wake["renewAfterMillis"] + wake["tickMillis"] < wake["timeoutMillis"], "Wake renewal window")
     require(data["heartbeatMaxAgeMillis"] >= 2 * 5000, "Heartbeat shorter than two checkpoints")
+    backoff = data["reconnect"]["backoffMillis"]
+    require(backoff == sorted(backoff), "Reconnect delays must be nondecreasing")
     print(f"Validated recording {data['version']}")
 
 

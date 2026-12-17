@@ -9,7 +9,8 @@
     "refreshMillis",
     "motionPeriodMicros",
     "locationPeriodMillis",
-    "mount"
+    "mount",
+    "reconnect"
   ],
   "properties": {
     "version": {
@@ -100,6 +101,37 @@
           "type": "integer",
           "minimum": 3,
           "maximum": 10
+        }
+      }
+    },
+    "reconnect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backoffMillis",
+        "timeoutMillis",
+        "jitterPercent"
+      ],
+      "properties": {
+        "backoffMillis": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 30000
+          }
+        },
+        "timeoutMillis": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 300000
+        },
+        "jitterPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
         }
       }
     }

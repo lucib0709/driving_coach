@@ -199,7 +199,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recordingItems(
             val total = status.sources.size.coerceAtLeast(status.liveSources.size)
             Text(stringResource(R.string.sources, status.liveSources.size, total), style = MaterialTheme.typography.titleMedium)
             for ((name, quality) in status.sources) {
-                val label = stringResource(if (quality.state == SourceState.LIVE) R.string.source_live else R.string.source_lost)
+                val label =
+                    stringResource(
+                        when (quality.state) {
+                            SourceState.LIVE -> R.string.source_live
+                            SourceState.LOST -> R.string.source_lost
+                            SourceState.RECONNECTING -> R.string.source_reconnecting
+                        },
+                    )
                 Text(stringResource(R.string.source_line, name, label, quality.samples, quality.gaps))
             }
             status.mountState?.let { mount ->

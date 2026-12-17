@@ -53,37 +53,59 @@ internal class ElmTelemetrySource(
     private val now: () -> Long,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val synthetic: Boolean = false,
+    private val verify: (InstanceId, ByteArray) -> IdentityEvidence = { _, _ -> IdentityEvidence.UNAVAILABLE },
 ) : SetupSource {
-    override fun observe(target: SetupTarget): Flow<SetupFrame> = observe(target, LeaseMode.FOREGROUND_SETUP)
-
-    internal fun record(target: SetupTarget): Flow<SetupFrame> {
-        require(!synthetic && !target.compareVin)
-        return observe(target, LeaseMode.RECORDING)
-    }
-
-    private fun observe(
-        target: SetupTarget,
-        mode: LeaseMode,
-    ): Flow<SetupFrame> =
+    override fun observe(target: SetupTarget): Flow<SetupFrame> =
         flow {
             if (!target.parked || (synthetic && target.compareVin)) throw LinkException(LinkFailure.WRONG_CAR)
-            val lease =
-                try {
-                    arbiter.grant(mode, target.adapterId)
-                } catch (_: IllegalStateException) {
-                    currentCoroutineContext().ensureActive()
-                    throw LinkException(LinkFailure.BUSY)
-                }
+            own(target, LeaseMode.FOREGROUND_SETUP) { lease ->
+                exchange(target, lease, reconnecting = false).collect { emit(it) }
+            }
+        }
+
+    internal suspend fun record(
+        target: SetupTarget,
+        block: suspend ((Boolean) -> Flow<SetupFrame>) -> Unit,
+    ) {
+        require(!synthetic && target.parked)
+        own(target, LeaseMode.RECORDING) { lease ->
+            block { reconnecting ->
+                check(!reconnecting || target.compareVin)
+                exchange(target.copy(parked = !reconnecting), lease, reconnecting)
+            }
+        }
+    }
+
+    private suspend fun own(
+        target: SetupTarget,
+        mode: LeaseMode,
+        block: suspend (SessionLease) -> Unit,
+    ) {
+        val lease =
             try {
-                val socket = factory(target.adapterId)
-                try {
-                    val session = Session(lease, socket, target)
-                    session.run { emit(it) }
-                } finally {
-                    runCatching { socket.close() }
-                }
+                arbiter.grant(mode, target.adapterId, verifyRecordingIdentity = mode == LeaseMode.RECORDING && target.compareVin)
+            } catch (_: IllegalStateException) {
+                currentCoroutineContext().ensureActive()
+                throw LinkException(LinkFailure.BUSY)
+            }
+        try {
+            block(lease)
+        } finally {
+            withContext(NonCancellable) { arbiter.revoke(lease) }
+        }
+    }
+
+    private fun exchange(
+        target: SetupTarget,
+        lease: SessionLease,
+        reconnecting: Boolean,
+    ): Flow<SetupFrame> =
+        flow {
+            val socket = factory(target.adapterId)
+            try {
+                Session(lease, socket, target).run(reconnecting) { emit(it) }
             } finally {
-                withContext(NonCancellable) { arbiter.revoke(lease) }
+                runCatching { socket.close() }
             }
         }.buffer(0).flowOn(dispatcher)
 
@@ -211,13 +233,16 @@ internal class ElmTelemetrySource(
             val lines = setup(SetupRead.IDENTITY)
             val bytes = parseIdentity(lines) ?: return IdentityEvidence.UNAVAILABLE
             return try {
-                identify(target.vehicle, bytes)
+                if (lease.mode == LeaseMode.FOREGROUND_SETUP) identify(target.vehicle, bytes) else verify(target.vehicle, bytes)
             } finally {
                 bytes.fill(0)
             }
         }
 
-        suspend fun run(publish: suspend (SetupFrame) -> Unit) {
+        suspend fun run(
+            reconnecting: Boolean,
+            publish: suspend (SetupFrame) -> Unit,
+        ) {
             bounded(policy.connect) { socket.open() }
             // Clear previous clients' custom routing headers and filters before any vehicle read.
             if (setup(SetupRead.DEFAULTS) != listOf("OK")) throw LinkException(LinkFailure.PROTOCOL)
@@ -232,7 +257,9 @@ internal class ElmTelemetrySource(
             val canIdentity = target.compareVin && protocol?.last() in listOf('6', '7', '8', '9')
             if (canIdentity) headers(false)
             val evidence = if (protocol == null && target.compareVin) IdentityEvidence.UNAVAILABLE else identity()
-            if (evidence == IdentityEvidence.MISMATCH) throw LinkException(LinkFailure.WRONG_CAR)
+            if (evidence == IdentityEvidence.MISMATCH || (reconnecting && evidence != IdentityEvidence.MATCH)) {
+                throw LinkException(LinkFailure.WRONG_CAR)
+            }
             if (canIdentity) headers(true)
             val entries =
                 policy.entries.filter {

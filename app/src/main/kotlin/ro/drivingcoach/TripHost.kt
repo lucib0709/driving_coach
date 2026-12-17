@@ -56,6 +56,7 @@ fun TripHost(
     var bluetoothGranted by remember { mutableStateOf(bluetooth()) }
     var precise by remember { mutableStateOf(granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
     var location by remember(selection) { mutableStateOf(false) }
+    var reconnect by remember(selection) { mutableStateOf(false) }
     var notificationsGranted by remember { mutableStateOf(notifications()) }
     val askBluetooth =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { bluetoothGranted = bluetooth() }
@@ -97,23 +98,31 @@ fun TripHost(
         }
     }
     val actions =
-        remember(context, factory, resume, location, precise, selection) {
+        remember(context, factory, resume, location, precise, reconnect, selection) {
             TripActions(
                 start = { parked ->
                     val located =
                         selection?.takeIf { factory != null && location && precise }?.let {
-                            graph.recording(it, location = true)
+                            graph.recording(it, location = true, reconnect = reconnect)
                         }
                     if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        ServiceControl.start(context, parked, factory, located)
+                        val standard = if (reconnect && selection != null) graph.recording(selection, reconnect = true) else factory
+                        ServiceControl.start(context, parked, standard, located)
                     }
                 },
                 resume =
                     resume?.let { next ->
                         { parked ->
                             if (selection != null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                                val located = if (location && precise) graph.recording(selection, next, location = true) else null
-                                ServiceControl.start(context, parked, graph.recording(selection, next), located)
+                                val located =
+                                    if (location &&
+                                        precise
+                                    ) {
+                                        graph.recording(selection, next, location = true, reconnect = reconnect)
+                                    } else {
+                                        null
+                                    }
+                                ServiceControl.start(context, parked, graph.recording(selection, next, reconnect = reconnect), located)
                             }
                         }
                     },
@@ -129,7 +138,10 @@ fun TripHost(
             )
         }
     LaunchedEffect(launch) {
-        if (launch == LaunchState.Starting) location = false
+        if (launch == LaunchState.Starting) {
+            location = false
+            reconnect = false
+        }
     }
     TripScreen(
         TripUiState(
@@ -160,6 +172,11 @@ fun TripHost(
                         Text(stringResource(R.string.trip_location))
                     }
                     Text(stringResource(R.string.trip_location_detail))
+                    Row {
+                        Checkbox(checked = reconnect, onCheckedChange = { reconnect = it })
+                        Text(stringResource(R.string.trip_reconnect))
+                    }
+                    Text(stringResource(R.string.trip_reconnect_detail))
                 }
             }
         },

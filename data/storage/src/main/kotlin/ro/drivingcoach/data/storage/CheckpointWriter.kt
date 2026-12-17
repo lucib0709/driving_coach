@@ -160,6 +160,39 @@ class CheckpointWriter(
         flush(tripId, at)
     }
 
+    override suspend fun startReconnectedSegment(
+        tripId: String,
+        capabilityRevision: String,
+        at: Tick,
+    ) = writer.withLock {
+        check(accepting == tripId)
+        flush(tripId, at)
+        val next =
+            db.withTransaction {
+                val trip = requireNotNull(dao.trip(tripId))
+                require(trip.segment == activeSegment && trip.outcome == null && !trip.quarantined)
+                val selection = requireNotNull(db.garage().selection())
+                val capability = requireNotNull(db.capabilities().revision(capabilityRevision))
+                val current = requireNotNull(db.garage().vehicle(trip.vehicleId))
+                require(
+                    selection.vehicleId == trip.vehicleId &&
+                        selection.adapterId == trip.adapterId &&
+                        selection.driverId == trip.driverId,
+                )
+                require(expectedSelectionRevision == null || expectedSelectionRevision == selection.revision)
+                require(capability.vehicleId == trip.vehicleId && capability.adapterId == trip.adapterId)
+                require(capability.selectionRevision == selection.revision && capability.profileDigest == current.catalogDigest)
+                require(capability.profileDigest == trip.profileDigest && capability.profileRevision == trip.profileRevision)
+                val segment = Math.addExact(activeSegment, 1)
+                dao.insert(SegmentEntity(tripId, segment, at.nanos, clock.utc().toEpochMilli(), capabilityRevision, revisions.calibration))
+                dao.update(trip.copy(segment = segment, cursor = 0))
+                segment
+            }
+        activeSegment = next
+        previous = null
+        lastSpeed = null
+    }
+
     private suspend fun flush(
         id: String,
         at: Tick,

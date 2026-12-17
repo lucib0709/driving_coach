@@ -34,4 +34,5 @@
     <string name="mount_aligning">Se așteaptă deplasarea în linie dreaptă</string>
     <string name="mount_estimate">Alinierea în suport a fost estimată experimental</string>
     <string name="mount_interrupted">Alinierea în suport a fost întreruptă</string>
+    <string name="source_reconnecting">în reconectare</string>
 </resources>

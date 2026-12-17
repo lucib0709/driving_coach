@@ -24,6 +24,7 @@ import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.MountState
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.RecordingControl
+import ro.drivingcoach.core.domain.RecordingLinkUpdate
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.SourceQuality
@@ -46,10 +47,14 @@ class NamedSource private constructor(
     val observations: Flow<Observation>,
     val name: String,
     val required: Boolean,
+    val link: Flow<RecordingLinkUpdate>? = null,
 ) {
     constructor(name: String, samples: Flow<Telemetry>) : this(samples.map { Observation(name, it) }, name, false)
 
     companion object {
+        fun vehicleLink(updates: Flow<RecordingLinkUpdate>) =
+            NamedSource(kotlinx.coroutines.flow.emptyFlow(), "obd", required = true, link = updates)
+
         fun observed(
             name: String,
             observations: Flow<Observation>,
@@ -147,12 +152,21 @@ class RecordingSessionCoordinator(
     // Mutated only while holding the lock.
     private class Tally {
         var live = true
+        var reconnecting = false
         var samples = 0L
         var gaps = 0L
         var dropped = 0L
         var watermark: Tick? = null
 
-        fun quality() = SourceQuality(if (live) SourceState.LIVE else SourceState.LOST, samples, gaps, dropped, watermark)
+        fun quality(): SourceQuality {
+            val state =
+                when {
+                    live -> SourceState.LIVE
+                    reconnecting -> SourceState.RECONNECTING
+                    else -> SourceState.LOST
+                }
+            return SourceQuality(state, samples, gaps, dropped, watermark)
+        }
     }
 
     private class Active(
@@ -164,6 +178,7 @@ class RecordingSessionCoordinator(
         var analysis: SessionAnalysis,
         var analysisFailed: Boolean = false,
         var lastCheckpoint: Tick? = null,
+        var segmentOrigin: Tick? = null,
     ) {
         val live: Int get() = tallies.values.count { it.live }
     }
@@ -246,7 +261,10 @@ class RecordingSessionCoordinator(
 
     override suspend fun stop() {
         val finished = lock.withLock { active } ?: return
-        finish(finished, TripOutcome.COMPLETED, "stopped by user")
+        lock.withLock {
+            val interrupted = finished.tallies.values.any { it.reconnecting }
+            finishLocked(finished, if (interrupted) TripOutcome.INTERRUPTED else TripOutcome.COMPLETED, "stopped by user")
+        }
     }
 
     override suspend fun interrupt(reason: String) {
@@ -257,6 +275,55 @@ class RecordingSessionCoordinator(
     // The producer never suspends on the journal. While a loss is pending it drops instead of queueing, so no sample can
     // overtake its own gap. The consumer journals one ordered gap with the exact count as soon as the queue drains.
     private suspend fun collect(
+        session: Active,
+        source: NamedSource,
+    ) {
+        val link = source.link
+        if (link == null) {
+            collectSamples(session, source)
+        } else {
+            try {
+                link.collect { update ->
+                    when (update) {
+                        is RecordingLinkUpdate.Sample -> accept(session, source.name, update.observation)
+                        RecordingLinkUpdate.Reconnecting, is RecordingLinkUpdate.Reattached -> updateLink(session, source.name, update)
+                    }
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // A failed or unverifiable connection terminates the required source.
+            }
+        }
+        lock.withLock {
+            if (active !== session) return@withLock
+            val tally = session.tallies.getValue(source.name)
+            val alreadyLost = !tally.live
+            tally.live = false
+            tally.reconnecting = false
+            session.analysis.resetSafely(session)
+            val at = clock.elapsed()
+            try {
+                if (!alreadyLost) {
+                    store.append(session.tripId, Observation(source.name, Telemetry.Gap(at, GapReason.DISCONNECTED, 0)))
+                }
+                store.checkpoint(session.tripId, at)
+                session.lastCheckpoint = at
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                finishLocked(session, TripOutcome.INTERRUPTED, "checkpoint write failed")
+                return@withLock
+            }
+            if (source.required || (session.live == 0 && session.tallies.values.none { it.reconnecting })) {
+                finishLocked(session, TripOutcome.INTERRUPTED, if (source.required) "required source lost" else "all sources lost")
+            } else {
+                state.value = recording(session)
+            }
+        }
+    }
+
+    private suspend fun collectSamples(
         session: Active,
         source: NamedSource,
     ) {
@@ -292,26 +359,43 @@ class RecordingSessionCoordinator(
         } finally {
             queue.cancel()
         }
-        lock.withLock {
-            if (active !== session) return@withLock
-            session.tallies.getValue(source.name).live = false
-            session.analysis.resetSafely(session)
-            val at = clock.elapsed()
-            try {
-                store.append(session.tripId, Observation(source.name, Telemetry.Gap(at, GapReason.DISCONNECTED, 0)))
-                store.checkpoint(session.tripId, at)
-                session.lastCheckpoint = at
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (failure: Exception) {
-                finishLocked(session, TripOutcome.INTERRUPTED, "checkpoint write failed")
-                return@withLock
+    }
+
+    private suspend fun updateLink(
+        session: Active,
+        name: String,
+        update: RecordingLinkUpdate,
+    ) = lock.withLock {
+        if (active !== session) return@withLock
+        val tally = session.tallies.getValue(name)
+        val at = clock.elapsed()
+        session.analysis.resetSafely(session)
+        try {
+            when (update) {
+                RecordingLinkUpdate.Reconnecting -> {
+                    check(tally.live)
+                    tally.live = false
+                    tally.reconnecting = true
+                    tally.gaps++
+                    store.append(session.tripId, Observation(name, Telemetry.Gap(at, GapReason.DISCONNECTED, 0)))
+                    store.checkpoint(session.tripId, at)
+                }
+                is RecordingLinkUpdate.Reattached -> {
+                    check(tally.reconnecting)
+                    store.startReconnectedSegment(session.tripId, update.capabilityRevision, at)
+                    session.segmentOrigin = at
+                    tally.watermark = null
+                    tally.live = true
+                    tally.reconnecting = false
+                }
+                is RecordingLinkUpdate.Sample -> error("sample is not a connection boundary")
             }
-            if (session.live == 0 || source.required) {
-                finishLocked(session, TripOutcome.INTERRUPTED, if (source.required) "required source lost" else "all sources lost")
-            } else {
-                state.value = recording(session)
-            }
+            session.lastCheckpoint = at
+            state.value = recording(session)
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            finishLocked(session, TripOutcome.INTERRUPTED, "connection boundary could not be saved")
         }
     }
 
@@ -331,8 +415,10 @@ class RecordingSessionCoordinator(
             // The watermark is the newest accepted sample. Anything older is journaled as a gap, never as a measurement.
             val mark = tally.watermark
             val recorded =
-                if (item is Telemetry.Sample && mark != null && item.at < mark) {
-                    Telemetry.Gap(item.at, GapReason.OUT_OF_ORDER, 1)
+                if (item is Telemetry.Sample &&
+                    (mark?.let { item.at < it } == true || session.segmentOrigin?.let { item.at < it } == true)
+                ) {
+                    Telemetry.Gap(maxOf(item.at, session.segmentOrigin ?: item.at), GapReason.OUT_OF_ORDER, 1)
                 } else {
                     item
                 }

@@ -12,6 +12,7 @@ import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.GarageService
 import ro.drivingcoach.core.application.NamedSource
 import ro.drivingcoach.core.application.PreparedSession
+import ro.drivingcoach.core.application.ReconnectPolicy
 import ro.drivingcoach.core.application.RecordingSessionCoordinator
 import ro.drivingcoach.core.application.SessionAnalysis
 import ro.drivingcoach.core.application.SessionLauncher
@@ -20,6 +21,8 @@ import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.InterruptedTrip
+import ro.drivingcoach.core.domain.LinkException
+import ro.drivingcoach.core.domain.LinkFailure
 import ro.drivingcoach.core.domain.Powertrain
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.SetupTarget
@@ -112,6 +115,7 @@ class AppGraph(
         selection: GarageSelection,
         resumeId: String? = null,
         location: Boolean = false,
+        reconnect: Boolean = false,
     ) = SessionFactory { scope ->
         val garage = repository.snapshot()
         check(garage.selection == selection)
@@ -119,17 +123,39 @@ class AppGraph(
         val adapter = checkNotNull(selection.adapterId)
         val profile = catalog.catalog().single { it.id == vehicle.catalogId && it.digest == vehicle.catalogDigest }
         check(sources.directory.paired(garage.adapters).any { it.id == adapter && it.supported })
-        val target = SetupTarget(vehicle.id, adapter, profile.powertrain == Powertrain.ELECTRIC, true, false)
-        val link = LiveRecording(scope, sources.record(target))
+        val target = SetupTarget(vehicle.id, adapter, profile.powertrain == Powertrain.ELECTRIC, true, reconnect)
+        val rules = rules()
+        val capture =
+            context.assets
+                .open("config/recording-v1.json")
+                .bufferedReader()
+                .use { JSONObject(it.readText()) }
+        val retry = capture.getJSONObject("reconnect")
+        val delays = retry.getJSONArray("backoffMillis")
+        val history = RoomCapabilityHistory(database)
+        val link =
+            LiveRecording(
+                scope,
+                ReconnectPolicy(
+                    List(delays.length()) { delays.getLong(it) },
+                    retry.getLong("timeoutMillis"),
+                    retry.getInt("jitterPercent"),
+                ),
+                own = { block -> sources.record(target, block) },
+                assertSelection = {
+                    val current = repository.snapshot()
+                    if (current.selection != selection || current.vehicles.singleOrNull { it.id == vehicle.id } != vehicle) {
+                        throw LinkException(LinkFailure.SELECTION)
+                    }
+                },
+                saveCapabilities = { frame ->
+                    history.record(selection, vehicle, frame, System.currentTimeMillis())
+                    frame.snapshot.revision
+                },
+            )
         try {
             val frame = link.awaitParked()
-            RoomCapabilityHistory(database).record(selection, vehicle, frame, System.currentTimeMillis())
-            val rules = rules()
-            val capture =
-                context.assets
-                    .open("config/recording-v1.json")
-                    .bufferedReader()
-                    .use { JSONObject(it.readText()) }
+            history.record(selection, vehicle, frame, System.currentTimeMillis())
             val motionPeriod = capture.getInt("motionPeriodMicros").also { require(it in 20_000..40_000) }
             val imuGap = (rules.quality.imuMaxGapSeconds * 1e9).toLong()
             val distanceGap = (rules.quality.speedMaxGapSeconds * 1e9).toLong()

@@ -17,15 +17,20 @@ internal class IdentityVault(
 ) {
     private val preferences = context.getSharedPreferences("vehicle_checks", Context.MODE_PRIVATE)
 
-    // Called only for a separately consented, parked, positive single-record response.
+    // Enrollment is restricted to the parked setup flow. Recording can compare an existing fingerprint.
     fun compare(
         vehicle: InstanceId,
         bytes: ByteArray,
+        enroll: Boolean = true,
     ): IdentityEvidence {
+        val saved = preferences.getString(vehicle.value, null)
+        if (saved == null && !enroll) return IdentityEvidence.UNAVAILABLE
         val alias = "coach-identity-v1"
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(alias, null) as? SecretKey
+        if (existing == null && !enroll) return IdentityEvidence.UNAVAILABLE
         val key =
-            store.getKey(alias, null) as? SecretKey ?: KeyGenerator
+            existing ?: KeyGenerator
                 .getInstance(
                     KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
                     "AndroidKeyStore",
@@ -39,7 +44,6 @@ internal class IdentityVault(
                 update(vehicle.value.toByteArray())
                 doFinal(bytes)
             }
-        val saved = preferences.getString(vehicle.value, null)
         if (saved == null) {
             check(preferences.edit().putString(vehicle.value, Base64.encodeToString(digest, Base64.NO_WRAP)).commit())
             return IdentityEvidence.ENROLLED

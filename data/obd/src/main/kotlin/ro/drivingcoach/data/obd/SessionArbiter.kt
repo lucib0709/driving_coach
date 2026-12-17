@@ -19,21 +19,28 @@ class SessionArbiter {
     private var generation = 0L
     private var nextLeaseId = 1L
     private var active: SessionLease? = null
+    private var recordingIdentity: SessionLease? = null
 
     suspend fun grant(
         mode: LeaseMode,
         adapterId: String,
+        verifyRecordingIdentity: Boolean = false,
     ): SessionLease =
         mutex.withLock {
+            require(!verifyRecordingIdentity || mode == LeaseMode.RECORDING)
             check(active == null) { "a session lease is already held" }
             generation++
-            SessionLease(nextLeaseId++, generation, adapterId, mode).also { active = it }
+            SessionLease(nextLeaseId++, generation, adapterId, mode).also {
+                active = it
+                if (verifyRecordingIdentity) recordingIdentity = it
+            }
         }
 
     suspend fun revoke(lease: SessionLease) {
         mutex.withLock {
             if (active === lease) {
                 active = null
+                recordingIdentity = null
                 generation++
             }
         }
@@ -48,9 +55,11 @@ class SessionArbiter {
     ) {
         mutex.withLock {
             currentCoroutineContext().ensureActive()
-            check(active === lease && parked)
-            check(lease.mode == LeaseMode.FOREGROUND_SETUP || lease.mode == LeaseMode.RECORDING)
-            check(read != SetupRead.IDENTITY || (lease.mode == LeaseMode.FOREGROUND_SETUP && consent))
+            check(active === lease)
+            check((lease.mode == LeaseMode.FOREGROUND_SETUP && parked) || lease.mode == LeaseMode.RECORDING)
+            if (read == SetupRead.IDENTITY) {
+                check(consent && (lease.mode == LeaseMode.FOREGROUND_SETUP || recordingIdentity === lease))
+            }
             wire.write((read.command + "\r").toByteArray(Charsets.US_ASCII))
         }
     }

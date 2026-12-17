@@ -16,5 +16,17 @@
     "tiltCosine": 0.98,
     "directionCosine": 0.94,
     "directionSamples": 3
+  },
+  "reconnect": {
+    "backoffMillis": [
+      1000,
+      2000,
+      4000,
+      8000,
+      15000,
+      30000
+    ],
+    "timeoutMillis": 300000,
+    "jitterPercent": 15
   }
 }

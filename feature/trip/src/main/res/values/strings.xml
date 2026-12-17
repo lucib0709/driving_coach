@@ -34,4 +34,5 @@
     <string name="mount_aligning">Waiting for straight movement</string>
     <string name="mount_estimate">Experimental mount alignment estimated</string>
     <string name="mount_interrupted">Mount alignment interrupted</string>
+    <string name="source_reconnecting">reconnecting</string>
 </resources>
