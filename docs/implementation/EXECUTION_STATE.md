@@ -30,7 +30,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 004.2 | NOT_STARTED | H3 | — |
 | 004.3 | NOT_STARTED | H3 H7 | — |
 | 004.4 | NOT_STARTED | H3 | — |
-| 005.1 | IN_PROGRESS | H5 | B47 |
+| 005.1 | SOFTWARE_READY | H5 | B47–B49 |
 | 005.2 | NOT_STARTED | none | — |
 | 005.3 | NOT_STARTED | H1 H4 H5 | — |
 | 005.4 | NOT_STARTED | H2 H4 H5 | — |
@@ -394,3 +394,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - On ea558e1, checks and lint passed. Both emulators ran 23 tests. The only failure on each was sqliteFullCannotAdvanceCursor. The requested 4 KiB ceiling did not prevent the second checkpoint. Build and verify-download were skipped.
 - Fix the fixture by pinning SQLite's primary connection in a transaction, requesting the current page count plus one and reading back the effective limit before the multi-page batch. Keep both the failed-write assertion and the reopened-prefix assertion. The reserve refusal, migration, rollback, corruption, expiry and 100 Hz tests passed on both APIs.
+
+## B49 · 005.1 software gate · 2026-12-17
+
+- Branch implementation/android-foundation, implementation commit `5ff7a4e7e8576a09ab1ecfa00fc51e19e12fde93`. [Hosted Android run 50010670822](https://github.com/lucib0709/driving_coach/actions/runs/50010670822) passed. Attempt 1 passed all 23 connected tests on each of API 26 and 36, including six JournalTest cases. API 26 offline proof remains waived under B41. The checks runner could not resolve pinned KSP during preparation. Retrying failed jobs on the same commit passed checks, build and verify-download on attempt 2.
+- Commands in android-ci.yml include `python3 -m unittest discover -s tools -v`, `./gradlew --dependency-verification strict architectureCheck ktlintCheck validateProfiles validateAnalytics test replayTest`, `./gradlew lint :app:lintRelease`, `./gradlew :app:connectedDebugAndroidTest` on both emulators and `./gradlew --offline clean :app:assembleDebug :app:assembleRelease verifyOfflineApk verifyBundledAssets` after online assembly. Both APK audits passed with 15 JSON assets each. Clean API 36 installation and launch passed for the exact downloaded [debug 0.1.0 ZIP](https://github.com/lucib0709/driving_coach/actions/runs/50010670822/artifacts/17095784435). Temporary debug signing only. Release output remains unsigned.
+- 005.1 is SOFTWARE_READY for synthetic sources. Trigger aborts and database reopens simulate process loss. No physical H5 run or live collection claimed. Next complete 003.4, then verify the 005.2 coordinator with the real arbiter and journal before 005.3 service integration. Keep unverified recovery and identity decisions explicit. Run the H5 device protocol when the service and a reference phone are available.
