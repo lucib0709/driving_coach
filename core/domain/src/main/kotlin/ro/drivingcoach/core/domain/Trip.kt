@@ -29,16 +29,33 @@ interface TripStore {
 
 enum class TripOutcome { COMPLETED, INTERRUPTED }
 
+enum class SourceState { LIVE, LOST }
+
+// Counts since the trip started. watermark is the newest accepted sample time. Older samples are journaled as gaps.
+data class SourceQuality(
+    val state: SourceState,
+    val samples: Long,
+    val gaps: Long,
+    val dropped: Long,
+    val watermark: Tick?,
+)
+
 sealed interface RecordingStatus {
     data object Idle : RecordingStatus
 
+    // Published at the checkpoint cadence and on source loss, never per sample.
     data class Recording(
         val tripId: String,
         val liveSources: Set<String>,
         val lastCheckpoint: Tick?,
         val degraded: Boolean,
+        val sources: Map<String, SourceQuality> = emptyMap(),
+        val startedAt: Tick? = null,
+        val analysisFailed: Boolean = false,
     ) : RecordingStatus {
         fun checkpointAgeNanos(now: Tick): Long? = lastCheckpoint?.let { (now.nanos - it.nanos).coerceAtLeast(0) }
+
+        fun elapsedNanos(now: Tick): Long? = startedAt?.let { (now.nanos - it.nanos).coerceAtLeast(0) }
     }
 
     data class Completed(

@@ -3,6 +3,8 @@ package ro.drivingcoach.core.application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,14 +12,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
+import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.Observation
+import ro.drivingcoach.core.domain.RecordingControl
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.SourceQuality
+import ro.drivingcoach.core.domain.SourceState
+import ro.drivingcoach.core.domain.StartResult
 import ro.drivingcoach.core.domain.Telemetry
 import ro.drivingcoach.core.domain.Tick
 import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripRepository
 import ro.drivingcoach.core.domain.TripStore
 
 // Lease owned by the arbiter. The coordinator never reconstructs it from storage.
@@ -32,14 +41,32 @@ class NamedSource(
     val samples: Flow<Telemetry>,
 )
 
-sealed interface StartResult {
-    data class Started(
-        val tripId: String,
-    ) : StartResult
+// Optional per-session analysis. Fusion and detectors arrive with 006/007. Until then nothing is attached.
+// Implementations must not block. A failure disables analysis for the trip and never stops capture.
+interface SessionAnalysis {
+    fun accept(observation: Observation): List<DrivingEvent>
 
-    data class Rejected(
-        val reason: String,
-    ) : StartResult
+    // Called after any gap or source loss, so no episode spans invalid data.
+    fun reset()
+
+    object None : SessionAnalysis {
+        override fun accept(observation: Observation): List<DrivingEvent> = emptyList()
+
+        override fun reset() = Unit
+    }
+}
+
+class PreparedSession(
+    val vehicleId: String,
+    val adapterId: String,
+    val lease: OwnedLease,
+    val sources: List<NamedSource>,
+)
+
+// Supplies a session only after a visible user start passed the parked, permission and arbiter checks.
+// A null result means nothing was claimed. The coordinator never calls this without being asked to start.
+fun interface SessionLauncher {
+    suspend fun prepare(): PreparedSession?
 }
 
 // Single owner of one trip. Start, stop and failure handling are serialized, so repeated UI attach or stop is idempotent.
@@ -49,25 +76,88 @@ class RecordingSessionCoordinator(
     private val ids: IdSource,
     private val scope: CoroutineScope,
     private val checkpointIntervalMillis: Long = store.checkpointIntervalMillis,
-) {
+    private val launcher: SessionLauncher? = null,
+    private val analysis: () -> SessionAnalysis = { SessionAnalysis.None },
+    private val sourceQueue: Int = SOURCE_QUEUE,
+) : RecordingControl {
     init {
         require(checkpointIntervalMillis in 1_000..5_000)
+        require(sourceQueue in 1..4_096)
     }
 
     private val lock = Mutex()
     private val state = MutableStateFlow<RecordingStatus>(RecordingStatus.Idle)
-    val status: StateFlow<RecordingStatus> = state
+    override val status: StateFlow<RecordingStatus> = state
 
     private var active: Active? = null
+
+    // Samples a full queue refused. Written by the producer and taken by the consumer.
+    private class Loss {
+        private var count = 0L
+        private var at = 0L
+
+        @Synchronized fun add(
+            tick: Long,
+            weight: Long,
+        ) {
+            if (count == 0L) at = tick
+            count = Math.addExact(count, weight)
+        }
+
+        @Synchronized fun pending(): Boolean = count > 0
+
+        @Synchronized fun take(): Telemetry.Gap? =
+            if (count == 0L) {
+                null
+            } else {
+                Telemetry
+                    .Gap(
+                        Tick(at),
+                        GapReason.QUEUE_FULL,
+                        count,
+                    ).also { count = 0 }
+            }
+    }
+
+    // Mutated only while holding the lock.
+    private class Tally {
+        var live = true
+        var samples = 0L
+        var gaps = 0L
+        var dropped = 0L
+        var watermark: Tick? = null
+
+        fun quality() = SourceQuality(if (live) SourceState.LIVE else SourceState.LOST, samples, gaps, dropped, watermark)
+    }
 
     private class Active(
         val tripId: String,
         val lease: OwnedLease,
-        val sourceCount: Int,
+        val startedAt: Tick,
+        val tallies: Map<String, Tally>,
         val jobs: MutableList<Job>,
-        val live: MutableSet<String>,
-        var lastCheckpoint: Tick?,
-    )
+        var analysis: SessionAnalysis,
+        var analysisFailed: Boolean = false,
+        var lastCheckpoint: Tick? = null,
+    ) {
+        val live: Int get() = tallies.values.count { it.live }
+    }
+
+    // Starts from a prepared session. Idempotent while a trip is live.
+    override suspend fun start(): StartResult =
+        lock.withLock {
+            active?.let { return@withLock StartResult.Started(it.tripId) }
+            val source = launcher ?: return@withLock StartResult.Rejected("no session launcher")
+            val prepared =
+                try {
+                    source.prepare()
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    null
+                } ?: return@withLock StartResult.Rejected("session is not ready")
+            startLocked(prepared.vehicleId, prepared.adapterId, prepared.lease, prepared.sources)
+        }
 
     suspend fun start(
         vehicleId: String,
@@ -77,62 +167,92 @@ class RecordingSessionCoordinator(
     ): StartResult =
         lock.withLock {
             active?.let { return@withLock StartResult.Started(it.tripId) }
-            if (!lease.isCurrent()) return@withLock StartResult.Rejected("lease is not current")
-            if (sources.isEmpty()) return@withLock StartResult.Rejected("no sources")
-            if (sources.distinctBy { it.name }.size != sources.size || sources.any { !it.name.matches(Regex("[a-zA-Z0-9_-]{1,32}")) }) {
-                return@withLock StartResult.Rejected("invalid source aliases")
-            }
-            val tripId = ids.next()
-            try {
-                store.open(tripId, vehicleId, adapterId)
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (failure: Exception) {
-                lease.release()
-                return@withLock StartResult.Rejected("trip could not be opened")
-            }
-            val session = Active(tripId, lease, sources.size, mutableListOf(), sources.mapTo(mutableSetOf()) { it.name }, null)
-            active = session
-            sources.forEach { source ->
-                session.jobs += scope.launch { collect(session, source) }
-            }
-            session.jobs += scope.launch { checkpoints(session) }
-            state.value = RecordingStatus.Recording(tripId, session.live.toSet(), null, degraded = false)
-            StartResult.Started(tripId)
+            startLocked(vehicleId, adapterId, lease, sources)
         }
 
-    suspend fun stop() {
+    // The caller holds the lock and has seen no active trip. Every rejection releases the lease it was handed.
+    private suspend fun startLocked(
+        vehicleId: String,
+        adapterId: String,
+        lease: OwnedLease,
+        sources: List<NamedSource>,
+    ): StartResult {
+        suspend fun reject(reason: String): StartResult {
+            lease.release()
+            return StartResult.Rejected(reason)
+        }
+        if (!lease.isCurrent()) return StartResult.Rejected("lease is not current")
+        if (sources.isEmpty()) return reject("no sources")
+        if (sources.distinctBy { it.name }.size != sources.size || sources.any { !it.name.matches(ALIAS) }) {
+            return reject("invalid source aliases")
+        }
+        val tripId = ids.next()
+        // The trip row, revisions and first segment are durable before any status claims recording.
+        try {
+            store.open(tripId, vehicleId, adapterId)
+        } catch (failure: CancellationException) {
+            lease.release()
+            throw failure
+        } catch (failure: Exception) {
+            return reject("trip could not be opened")
+        }
+        val session =
+            Active(tripId, lease, clock.elapsed(), sources.associate { it.name to Tally() }, mutableListOf(), analysis())
+        active = session
+        sources.forEach { source ->
+            session.jobs += scope.launch { collect(session, source) }
+        }
+        session.jobs += scope.launch { checkpoints(session) }
+        state.value = recording(session)
+        return StartResult.Started(tripId)
+    }
+
+    override suspend fun stop() {
         val finished = lock.withLock { active } ?: return
         finish(finished, TripOutcome.COMPLETED, "stopped by user")
     }
 
+    // The producer never suspends on the journal. While a loss is pending it drops instead of queueing, so no sample can
+    // overtake its own gap. The consumer journals one ordered gap with the exact count as soon as the queue drains.
     private suspend fun collect(
         session: Active,
         source: NamedSource,
     ) {
+        val queue = Channel<Telemetry>(sourceQueue)
+        val loss = Loss()
         try {
-            source.samples.collect observation@{ sample ->
-                lock.withLock {
-                    if (active !== session) return@observation
-                    if (!session.lease.isCurrent()) {
-                        finishLocked(session, TripOutcome.INTERRUPTED, "lease expired")
-                    } else {
-                        try {
-                            store.append(session.tripId, Observation(source.name, sample))
-                        } catch (failure: Exception) {
-                            finishLocked(session, TripOutcome.INTERRUPTED, "journal append failed")
+            coroutineScope {
+                launch {
+                    while (true) {
+                        val next =
+                            queue.tryReceive().getOrNull() ?: run {
+                                loss.take()?.let { accept(session, source.name, it) }
+                                queue.receiveCatching().getOrNull()
+                            } ?: break
+                        accept(session, source.name, next)
+                    }
+                    loss.take()?.let { accept(session, source.name, it) }
+                }
+                try {
+                    source.samples.collect { item ->
+                        if (loss.pending() || queue.trySend(item).isFailure) {
+                            loss.add(item.at.nanos, (item as? Telemetry.Gap)?.dropped?.coerceAtLeast(1L) ?: 1L)
                         }
                     }
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    // Source loss is visible and degraded. It is not silent, and the trip continues on other sources.
                 }
+                queue.close()
             }
-        } catch (failure: CancellationException) {
-            throw failure
-        } catch (failure: Exception) {
-            // Source loss is visible and degraded. It is not silent, and the trip continues on other sources.
+        } finally {
+            queue.cancel()
         }
         lock.withLock {
             if (active !== session) return@withLock
-            session.live.remove(source.name)
+            session.tallies.getValue(source.name).live = false
+            session.analysis.resetSafely(session)
             val at = clock.elapsed()
             try {
                 store.append(session.tripId, Observation(source.name, Telemetry.Gap(at, GapReason.DISCONNECTED, 0)))
@@ -144,12 +264,80 @@ class RecordingSessionCoordinator(
                 finishLocked(session, TripOutcome.INTERRUPTED, "checkpoint write failed")
                 return@withLock
             }
-            if (session.live.isEmpty()) {
+            if (session.live == 0) {
                 finishLocked(session, TripOutcome.INTERRUPTED, "all sources lost")
             } else {
-                state.value = recording(session, degraded = true)
+                state.value = recording(session)
             }
         }
+    }
+
+    private suspend fun accept(
+        session: Active,
+        name: String,
+        item: Telemetry,
+    ) {
+        lock.withLock {
+            if (active !== session) return
+            if (!session.lease.isCurrent()) {
+                finishLocked(session, TripOutcome.INTERRUPTED, "lease expired")
+                return
+            }
+            val tally = session.tallies.getValue(name)
+            // The watermark is the newest accepted sample. Anything older is journaled as a gap, never as a measurement.
+            val mark = tally.watermark
+            val recorded =
+                if (item is Telemetry.Sample && mark != null && item.at < mark) {
+                    Telemetry.Gap(item.at, GapReason.OUT_OF_ORDER, 1)
+                } else {
+                    item
+                }
+            val events: List<DrivingEvent>
+            when (recorded) {
+                is Telemetry.Sample -> {
+                    tally.samples++
+                    tally.watermark = recorded.at
+                    events = session.analysis.acceptSafely(session, Observation(name, recorded))
+                }
+                is Telemetry.Gap -> {
+                    tally.gaps++
+                    tally.dropped = Math.addExact(tally.dropped, recorded.dropped)
+                    session.analysis.resetSafely(session)
+                    events = emptyList()
+                }
+            }
+            try {
+                store.append(session.tripId, Observation(name, recorded), events)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                finishLocked(session, TripOutcome.INTERRUPTED, "journal append failed")
+            }
+        }
+    }
+
+    private fun SessionAnalysis.acceptSafely(
+        session: Active,
+        observation: Observation,
+    ): List<DrivingEvent> =
+        try {
+            accept(observation)
+        } catch (failure: Exception) {
+            disableAnalysis(session)
+            emptyList()
+        }
+
+    private fun SessionAnalysis.resetSafely(session: Active) {
+        try {
+            reset()
+        } catch (failure: Exception) {
+            disableAnalysis(session)
+        }
+    }
+
+    private fun disableAnalysis(session: Active) {
+        session.analysis = SessionAnalysis.None
+        session.analysisFailed = true
     }
 
     private suspend fun checkpoints(session: Active) {
@@ -166,7 +354,7 @@ class RecordingSessionCoordinator(
                         val at = clock.elapsed()
                         store.checkpoint(session.tripId, at)
                         session.lastCheckpoint = at
-                        state.value = recording(session, degraded = session.live.size < session.sourceCount)
+                        state.value = recording(session)
                         null
                     } catch (failure: CancellationException) {
                         throw failure
@@ -217,13 +405,28 @@ class RecordingSessionCoordinator(
         }
     }
 
-    private fun recording(
-        session: Active,
-        degraded: Boolean,
-    ): RecordingStatus.Recording = RecordingStatus.Recording(session.tripId, session.live.toSet(), session.lastCheckpoint, degraded)
+    private fun recording(session: Active): RecordingStatus.Recording =
+        RecordingStatus.Recording(
+            tripId = session.tripId,
+            liveSources =
+                session.tallies
+                    .filterValues { it.live }
+                    .keys
+                    .toSet(),
+            lastCheckpoint = session.lastCheckpoint,
+            degraded = session.live < session.tallies.size,
+            sources = session.tallies.mapValues { it.value.quality() },
+            startedAt = session.startedAt,
+            analysisFailed = session.analysisFailed,
+        )
+
+    companion object {
+        const val SOURCE_QUEUE = 256
+        private val ALIAS = Regex("[a-zA-Z0-9_-]{1,32}")
+    }
 }
 
-// Relaunch never resumes a trip by itself. Recovery of the committed prefix requires an explicit user action.
+// Relaunch never resumes a trip by itself. The committed prefix is closed as interrupted, and a resume needs an explicit user action.
 object SessionRecovery {
     sealed interface Plan {
         data object NothingToRecover : Plan
@@ -246,4 +449,7 @@ object SessionRecovery {
             userChoseRecovery -> Plan.RecoverPrefix(unfinishedTripId)
             else -> Plan.AwaitUserChoice(unfinishedTripId)
         }
+
+    // Run once at launch, before any capture. It verifies and closes interrupted prefixes and never starts a coordinator.
+    suspend fun reconcile(repository: TripRepository): List<InterruptedTrip> = repository.recover()
 }

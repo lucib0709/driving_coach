@@ -1,97 +1,29 @@
 package ro.drivingcoach.core.application
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
+import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.RecordingStatus
-import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.SourceState
+import ro.drivingcoach.core.domain.StartResult
 import ro.drivingcoach.core.domain.Telemetry
 import ro.drivingcoach.core.domain.Tick
 import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripRepository
 import ro.drivingcoach.core.domain.TripStore
-import java.time.Instant
-
-private class FakeStore(
-    private val failCheckpointAt: Int = Int.MAX_VALUE,
-) : TripStore {
-    override val checkpointIntervalMillis = 5_000L
-
-    val opens = mutableListOf<String>()
-    val checkpoints = mutableListOf<String>()
-    val finishes = mutableListOf<Pair<String, TripOutcome>>()
-    private var writes = 0
-
-    override suspend fun open(
-        tripId: String,
-        vehicleId: String,
-        adapterId: String,
-    ) {
-        opens += tripId
-    }
-
-    val rows = mutableListOf<Observation>()
-
-    override fun append(
-        tripId: String,
-        observation: Observation,
-        events: List<DrivingEvent>,
-    ) {
-        rows += observation
-    }
-
-    override suspend fun checkpoint(
-        tripId: String,
-        at: Tick,
-    ) {
-        writes++
-        if (writes >= failCheckpointAt) throw IllegalStateException("disk full")
-        checkpoints += tripId
-    }
-
-    override suspend fun finish(
-        tripId: String,
-        outcome: TripOutcome,
-    ) {
-        finishes += tripId to outcome
-    }
-}
-
-private class FakeLease(
-    var current: Boolean = true,
-) : OwnedLease {
-    var releases = 0
-
-    override fun isCurrent(): Boolean = current
-
-    override suspend fun release() {
-        releases++
-        current = false
-    }
-}
-
-private class FixedClock : SessionClock {
-    override fun elapsed(): Tick = Tick(1_000_000_000L)
-
-    override fun utc(): Instant = Instant.EPOCH
-}
-
-private fun ids(): () -> String {
-    var n = 0
-    return { "trip-${++n}" }
-}
-
-private val neverEnding: Flow<Telemetry> = flow { awaitCancellation() }
-private val ends: Flow<Telemetry> = flow { }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecordingSessionCoordinatorTest {
@@ -230,4 +162,226 @@ class RecordingSessionCoordinatorTest {
         assertEquals(SessionRecovery.Plan.NothingToRecover, SessionRecovery.plan(null, userChoseRecovery = true))
         assertEquals(SessionRecovery.Plan.RecoverPrefix("t"), SessionRecovery.plan("t", userChoseRecovery = true))
     }
+
+    private fun launched(
+        scope: kotlinx.coroutines.CoroutineScope,
+        store: TripStore,
+        prepare: suspend () -> PreparedSession?,
+        analysis: () -> SessionAnalysis = { SessionAnalysis.None },
+        queue: Int = RecordingSessionCoordinator.SOURCE_QUEUE,
+    ): RecordingSessionCoordinator {
+        val next = ids()
+        return RecordingSessionCoordinator(
+            store,
+            FixedClock(),
+            IdSource { next() },
+            scope,
+            launcher = SessionLauncher { prepare() },
+            analysis = analysis,
+            sourceQueue = queue,
+        )
+    }
+
+    @Test
+    fun concurrentControlStartsClaimOneSessionAndOnePoller() =
+        runTest {
+            val store = FakeStore()
+            var prepared = 0
+            val coordinator =
+                launched(backgroundScope, store, {
+                    prepared++
+                    PreparedSession("car", "adapter", FakeLease(), listOf(NamedSource("gps", neverEnding)))
+                })
+            val results = (1..8).map { async { coordinator.start() } }.awaitAll()
+            assertEquals(1, prepared)
+            assertEquals(1, results.toSet().size)
+            assertEquals(1, store.opens.size)
+            coordinator.stop()
+        }
+
+    @Test
+    fun startWithoutAReadySessionPublishesNoRecordingState() =
+        runTest {
+            val store = FakeStore()
+            val notReady = launched(backgroundScope, store, { null })
+            assertEquals(StartResult.Rejected("session is not ready"), notReady.start())
+            val broken = launched(backgroundScope, store, { throw IllegalStateException("arbiter busy") })
+            assertEquals(StartResult.Rejected("session is not ready"), broken.start())
+            val none = RecordingSessionCoordinator(store, FixedClock(), IdSource { "x" }, backgroundScope)
+            assertEquals(StartResult.Rejected("no session launcher"), none.start())
+            assertTrue(store.opens.isEmpty())
+            for (c in listOf(notReady, broken, none)) assertEquals(RecordingStatus.Idle, c.status.value)
+        }
+
+    @Test
+    fun everyRejectedStartReleasesTheLeaseItWasGiven() =
+        runTest {
+            val lease = FakeLease()
+            val coordinator = coordinator(backgroundScope, FakeStore())
+            assertTrue(coordinator.start("car", "adapter", lease, emptyList()) is StartResult.Rejected)
+            assertEquals(1, lease.releases)
+            val aliasLease = FakeLease()
+            assertTrue(coordinator.start("car", "adapter", aliasLease, listOf(NamedSource("a b", neverEnding))) is StartResult.Rejected)
+            assertEquals(1, aliasLease.releases)
+            val openLease = FakeLease()
+            val failing = coordinator(backgroundScope, FakeStore(failOpen = true))
+            assertTrue(failing.start("car", "adapter", openLease, listOf(NamedSource("gps", neverEnding))) is StartResult.Rejected)
+            assertEquals(1, openLease.releases)
+            assertEquals(RecordingStatus.Idle, failing.status.value)
+        }
+
+    @Test
+    fun olderSampleBecomesAGapAndNeverAMeasurement() =
+        runTest {
+            val store = FakeStore()
+            val coordinator = coordinator(backgroundScope, store)
+            coordinator.start("car", "adapter", FakeLease(), listOf(NamedSource("gps", emitThenHang(speed(100), speed(50), speed(200)))))
+            advanceTimeBy(1)
+            val rows = store.rows.map { it.telemetry }
+            assertEquals(listOf(speed(100), Telemetry.Gap(Tick(50), GapReason.OUT_OF_ORDER, 1), speed(200)), rows)
+            val quality = (coordinator.status.value as RecordingStatus.Recording).sources
+            advanceTimeBy(5_001)
+            val after = (coordinator.status.value as RecordingStatus.Recording).sources.getValue("gps")
+            assertEquals(2, after.samples)
+            assertEquals(1, after.gaps)
+            assertEquals(Tick(200), after.watermark)
+            assertEquals(SourceState.LIVE, after.state)
+            assertTrue(quality.containsKey("gps"))
+            coordinator.stop()
+        }
+
+    @Test
+    fun fullQueueBecomesOneOrderedGapWithTheExactLossCount() =
+        runTest {
+            val store = FakeStore()
+            val coordinator =
+                launched(backgroundScope, store, {
+                    val items = (1L..5L).map { speed(it) }.toTypedArray()
+                    PreparedSession("car", "adapter", FakeLease(), listOf(NamedSource("imu", emitThenHang(*items))))
+                }, queue = 2)
+            coordinator.start()
+            advanceTimeBy(1)
+            val rows = store.rows.map { it.telemetry }
+            assertEquals(listOf(speed(1), speed(2), Telemetry.Gap(Tick(3), GapReason.QUEUE_FULL, 3)), rows)
+            coordinator.stop()
+        }
+
+    @Test
+    fun statusReportsQualityElapsedTimeAndCheckpointAge() =
+        runTest {
+            val coordinator = coordinator(backgroundScope, FakeStore())
+            coordinator.start("car", "adapter", FakeLease(), listOf(NamedSource("gps", emitThenHang(speed(10), speed(20)))))
+            advanceTimeBy(5_001)
+            val status = coordinator.status.value as RecordingStatus.Recording
+            assertEquals(2L, status.sources.getValue("gps").samples)
+            assertEquals(500_000_000L, status.elapsedNanos(Tick(1_500_000_000L)))
+            assertEquals(0L, status.checkpointAgeNanos(Tick(1_000_000_000L)))
+            assertFalse(status.degraded)
+            coordinator.stop()
+        }
+
+    @Test
+    fun analysisEventsReachTheJournalAndGapsResetIt() =
+        runTest {
+            val store = FakeStore()
+            val analysis = ScriptedAnalysis()
+            val coordinator =
+                launched(backgroundScope, store, {
+                    PreparedSession(
+                        "car",
+                        "adapter",
+                        FakeLease(),
+                        listOf(NamedSource("gps", emitThenHang(speed(10), Telemetry.Gap(Tick(20), GapReason.OUT_OF_ORDER, 1)))),
+                    )
+                }, analysis = { analysis })
+            coordinator.start()
+            advanceTimeBy(1)
+            assertEquals(listOf("e1"), store.events.map { it.id })
+            assertEquals(1, analysis.seen.size)
+            assertEquals(1, analysis.resets)
+            coordinator.stop()
+        }
+
+    @Test
+    fun failingAnalysisNeverStopsCapture() =
+        runTest {
+            val store = FakeStore()
+            val coordinator =
+                launched(backgroundScope, store, {
+                    PreparedSession("car", "adapter", FakeLease(), listOf(NamedSource("gps", emitThenHang(speed(10), speed(20)))))
+                }, analysis = { ScriptedAnalysis(fail = true) })
+            coordinator.start()
+            advanceTimeBy(5_001)
+            val status = coordinator.status.value as RecordingStatus.Recording
+            assertTrue(status.analysisFailed)
+            assertEquals(2, store.rows.size)
+            assertTrue(store.events.isEmpty())
+            coordinator.stop()
+        }
+
+    @Test
+    fun journalFailureInterruptsAndReleasesOnce() =
+        runTest {
+            val lease = FakeLease()
+            val coordinator = coordinator(backgroundScope, FakeStore(failAppend = true))
+            coordinator.start("car", "adapter", lease, listOf(NamedSource("gps", emitThenHang(speed(10), speed(20)))))
+            advanceTimeBy(1)
+            assertEquals(RecordingStatus.Interrupted("trip-1", "journal append failed"), coordinator.status.value)
+            assertEquals(1, lease.releases)
+        }
+
+    @Test
+    fun stopCancelsEverySourceCollector() =
+        runTest {
+            var cancelled = 0
+            val watched =
+                flow<Telemetry> {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        cancelled++
+                    }
+                }
+            val coordinator = coordinator(backgroundScope, FakeStore())
+            coordinator.start("car", "adapter", FakeLease(), listOf(NamedSource("gps", watched), NamedSource("imu", watched)))
+            advanceTimeBy(1)
+            coordinator.stop()
+            advanceTimeBy(1)
+            assertEquals(2, cancelled)
+        }
+
+    @Test
+    fun stopThenStaleSourceSamplesWriteNothingMore() =
+        runTest {
+            val store = FakeStore()
+            val coordinator = coordinator(backgroundScope, store)
+            coordinator.start("car", "adapter", FakeLease(), listOf(NamedSource("gps", emitThenHang(speed(10)))))
+            advanceTimeBy(1)
+            coordinator.stop()
+            val written = store.rows.size
+            advanceTimeBy(10_000)
+            assertEquals(written, store.rows.size)
+            assertEquals(1, store.finishes.size)
+        }
+
+    @Test
+    fun relaunchClosesThePrefixButNeverResumesOrClaimsRecording() =
+        runTest {
+            val interrupted = InterruptedTrip("old", 1, 4, Tick(9), false)
+            var recovered = 0
+            val repository =
+                object : TripRepository {
+                    override suspend fun recover(): List<InterruptedTrip> {
+                        recovered++
+                        return listOf(interrupted)
+                    }
+                }
+            val trips = SessionRecovery.reconcile(repository)
+            assertEquals(listOf(interrupted), trips)
+            assertEquals(SessionRecovery.Plan.AwaitUserChoice("old"), SessionRecovery.plan(trips.single().tripId, false))
+            val fresh = coordinator(backgroundScope, FakeStore())
+            assertEquals(RecordingStatus.Idle, fresh.status.value)
+            assertEquals(1, recovered)
+            assertNull((fresh.status.value as? RecordingStatus.Recording))
+        }
 }
