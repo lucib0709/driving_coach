@@ -59,7 +59,7 @@ class OfflineTest(unittest.TestCase):
             verify_manifest(self.root, "ro.drivingcoach")
 
     def test_no_discovery_or_unbounded_legacy_bluetooth(self):
-        for name in ("BLUETOOTH_SCAN", "BLUETOOTH_ADMIN", "BLUETOOTH", "ACCESS_FINE_LOCATION"):
+        for name in ("BLUETOOTH_SCAN", "BLUETOOTH_ADMIN", "BLUETOOTH", "ACCESS_BACKGROUND_LOCATION"):
             item = ET.SubElement(self.root, "uses-permission", {ANDROID + "name": "android.permission." + name})
             with self.assertRaises(ValueError):
                 verify_manifest(self.root, "ro.drivingcoach")
@@ -81,7 +81,7 @@ class OfflineTest(unittest.TestCase):
 
     def service(self, **attributes):
         values = {"name": "ro.drivingcoach.platform.recording.RecordingForegroundService", "exported": "false",
-                  "foregroundServiceType": "connectedDevice", **attributes}
+                  "foregroundServiceType": "connectedDevice|location", **attributes}
         return ET.SubElement(self.root.find("application"), "service",
                              {ANDROID + k: v for k, v in values.items() if v is not None})
 
@@ -91,7 +91,7 @@ class OfflineTest(unittest.TestCase):
         verify_manifest(self.root, "ro.drivingcoach")
         self.root.find("application").remove(valid)
         self.root.find("application").remove(library)
-        for attributes in [{"foregroundServiceType": "location"}, {"foregroundServiceType": "connectedDevice|location"},
+        for attributes in [{"foregroundServiceType": "location"}, {"foregroundServiceType": "connectedDevice"},
                            {"exported": "true"}, {"name": "ro.drivingcoach.Other"},
                            {"name": "androidx.room.MultiInstanceInvalidationService"},
                            {"foregroundServiceType": None}]:
@@ -105,7 +105,7 @@ class OfflineTest(unittest.TestCase):
             verify_manifest(self.root, "ro.drivingcoach")
 
     def test_background_privileges_stay_out_until_a_gate_justifies_them(self):
-        for name in ("WAKE_LOCK", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE_LOCATION", "ACCESS_BACKGROUND_LOCATION",
+        for name in ("WAKE_LOCK", "RECEIVE_BOOT_COMPLETED", "ACCESS_BACKGROUND_LOCATION",
                      "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "SCHEDULE_EXACT_ALARM", "INTERNET"):
             item = ET.SubElement(self.root, "uses-permission", {ANDROID + "name": "android.permission." + name})
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Unexpected permission"):

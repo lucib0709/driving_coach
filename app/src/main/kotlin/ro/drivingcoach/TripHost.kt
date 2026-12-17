@@ -8,6 +8,10 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -18,11 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
 import ro.drivingcoach.core.domain.GarageSelection
+import ro.drivingcoach.core.domain.LaunchState
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.feature.trip.TripActions
 import ro.drivingcoach.feature.trip.TripScreen
@@ -48,11 +54,18 @@ fun TripHost(
 
     fun notifications() = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS)
     var bluetoothGranted by remember { mutableStateOf(bluetooth()) }
+    var precise by remember { mutableStateOf(granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    var location by remember(selection) { mutableStateOf(false) }
     var notificationsGranted by remember { mutableStateOf(notifications()) }
     val askBluetooth =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { bluetoothGranted = bluetooth() }
     val askNotifications =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notificationsGranted = notifications() }
+    val askLocation =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            precise = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+            location = precise
+        }
     // Settings changes happen outside the app, so re-read grants whenever the screen returns.
     DisposableEffect(lifecycle) {
         val observer =
@@ -60,6 +73,8 @@ fun TripHost(
                 if (event == Lifecycle.Event.ON_RESUME) {
                     bluetoothGranted = bluetooth()
                     notificationsGranted = notifications()
+                    precise = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+                    if (!precise) location = false
                 }
             }
         lifecycle.addObserver(observer)
@@ -68,12 +83,12 @@ fun TripHost(
     val status by ServiceControl.status.collectAsState()
     val launch by ServiceControl.launch.collectAsState()
     val device by ServiceControl.device.collectAsState()
-    var resume by remember(selection) { mutableStateOf<SessionFactory?>(null) }
+    var resume by remember(selection) { mutableStateOf<String?>(null) }
     LaunchedEffect(graph, selection, status is RecordingStatus.Idle) {
         resume = null
         if (selection != null && status is RecordingStatus.Idle) {
             try {
-                resume = graph.resumable(selection)?.let { graph.recording(selection, it) }
+                resume = graph.resumable(selection)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -82,14 +97,24 @@ fun TripHost(
         }
     }
     val actions =
-        remember(context, factory, resume) {
+        remember(context, factory, resume, location, precise, selection) {
             TripActions(
-                start = { parked -> ServiceControl.start(context, parked, factory) },
+                start = { parked ->
+                    val located =
+                        selection?.takeIf { factory != null && location && precise }?.let {
+                            graph.recording(it, location = true)
+                        }
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        ServiceControl.start(context, parked, factory, located)
+                    }
+                },
                 resume =
                     resume?.let { next ->
                         { parked ->
-                            ServiceControl.start(context, parked, next)
-                            Unit
+                            if (selection != null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                                val located = if (location && precise) graph.recording(selection, next, location = true) else null
+                                ServiceControl.start(context, parked, graph.recording(selection, next), located)
+                            }
                         }
                     },
                 stop = { ServiceControl.stop() },
@@ -103,6 +128,9 @@ fun TripHost(
                 },
             )
         }
+    LaunchedEffect(launch) {
+        if (launch == LaunchState.Starting) location = false
+    }
     TripScreen(
         TripUiState(
             ServiceControl.configured && (factory != null || ServiceControl.ready),
@@ -116,5 +144,24 @@ fun TripHost(
         actions,
         SystemClock::elapsedRealtimeNanos,
         modifier,
+        setupOptions = {
+            if (factory != null) {
+                Column {
+                    Row {
+                        Checkbox(checked = location && precise, onCheckedChange = { enabled ->
+                            if (enabled && !precise) {
+                                askLocation.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                                )
+                            } else {
+                                location = enabled
+                            }
+                        })
+                        Text(stringResource(R.string.trip_location))
+                    }
+                    Text(stringResource(R.string.trip_location_detail))
+                }
+            }
+        },
     )
 }

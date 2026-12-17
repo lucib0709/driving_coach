@@ -87,6 +87,17 @@ def connection(polling=None):
             and set(row) <= set("0123456789ABCDEF ") for row in fixture["replies"]), "Invalid synthetic fixture")
 
 
+def diagnostic_replay():
+    fixture = read_json(Path("config/synthetic-diagnostics-v1.json").read_text())
+    require(set(fixture) == {"version", "origin", "format", "reply"}, "Invalid diagnostic fixture fields")
+    require(fixture["version"] == 1 and fixture["origin"] == "SYNTHETIC", "Diagnostic fixture must be synthetic")
+    require(fixture["format"] == "ISO_15765", "Unreviewed diagnostic format")
+    reply = fixture["reply"]
+    require(isinstance(reply, str) and 4 <= len(reply) <= 16 and len(reply) % 2 == 0
+            and set(reply) <= set("0123456789ABCDEF"), "Invalid diagnostic fixture payload")
+    payload = bytes.fromhex(reply)
+    require(payload[0] == 0x43 and len(payload) == 2 + payload[1] * 2, "Invalid stored-code response")
+
 def recording(text=None):
     data = read_json(Path("config/recording-v1.json").read_text() if text is None else text)
     schema(Path("config/recording.schema.json")).validate(data)
@@ -99,6 +110,7 @@ def recording(text=None):
 
 def analytics(text=None):
     connection()
+    diagnostic_replay()
     recording()
     schema(Path("config/storage.schema.json")).validate(read_json(Path("config/storage-v1.json").read_text()))
     data = read_json(Path("config/analytics-v1.json").read_text() if text is None else text)

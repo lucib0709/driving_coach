@@ -66,6 +66,7 @@ fun TripScreen(
     nanos: () -> Long,
     modifier: Modifier = Modifier,
     checkpointLateNanos: Long = LATE_CHECKPOINT_NANOS,
+    setupOptions: (@Composable () -> Unit)? = null,
 ) {
     val recording = state.status as? RecordingStatus.Recording
     var now by remember { mutableLongStateOf(nanos()) }
@@ -78,6 +79,9 @@ fun TripScreen(
     }
     // Held across rotation. Confirmation applies to this start only and clears once a trip is under way.
     var parked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.launch, recording) {
+        if (state.launch == LaunchState.Starting || recording != null) parked = false
+    }
     LazyColumn(modifier.testTag("trip"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Text(
@@ -90,7 +94,10 @@ fun TripScreen(
             is RecordingStatus.Recording -> recordingItems(state, status, Tick(now), actions, checkpointLateNanos)
             is RecordingStatus.Completed -> finishedItems(R.string.completed, null, actions)
             is RecordingStatus.Interrupted -> finishedItems(R.string.interrupted, StatusTone.WARNING, actions)
-            RecordingStatus.Idle -> idleItems(state, actions, parked) { parked = it }
+            RecordingStatus.Idle -> {
+                if (state.ready && state.launch != LaunchState.Starting) setupOptions?.let { item { it() } }
+                idleItems(state, actions, parked) { parked = it }
+            }
         }
         if (!state.notificationsGranted && state.status !is RecordingStatus.Completed) {
             item {

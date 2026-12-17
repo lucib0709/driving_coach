@@ -9,10 +9,12 @@ import org.json.JSONObject
 import ro.drivingcoach.core.analytics.StandardSpeedAnalysis
 import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.GarageService
+import ro.drivingcoach.core.application.NamedSource
 import ro.drivingcoach.core.application.PreparedSession
 import ro.drivingcoach.core.application.RecordingSessionCoordinator
 import ro.drivingcoach.core.application.SessionAnalysis
 import ro.drivingcoach.core.application.SessionLauncher
+import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InstanceId
@@ -23,6 +25,9 @@ import ro.drivingcoach.core.domain.SetupTarget
 import ro.drivingcoach.core.domain.TripRevisions
 import ro.drivingcoach.data.obd.ConnectionSources
 import ro.drivingcoach.data.obd.SessionArbiter
+import ro.drivingcoach.data.obd.StandardDtcDecoder
+import ro.drivingcoach.data.sensors.GnssSource
+import ro.drivingcoach.data.sensors.PhoneMotion
 import ro.drivingcoach.data.storage.CheckpointWriter
 import ro.drivingcoach.data.storage.CoachDatabase
 import ro.drivingcoach.data.storage.RecoveryReader
@@ -30,6 +35,7 @@ import ro.drivingcoach.data.storage.RoomCapabilityHistory
 import ro.drivingcoach.data.storage.RoomGarageRepository
 import ro.drivingcoach.data.storage.RoomTripHistory
 import ro.drivingcoach.data.storage.StoragePolicy
+import ro.drivingcoach.data.storage.expire
 import ro.drivingcoach.data.vehiclecatalog.BundledCatalog
 import ro.drivingcoach.data.vehiclecatalog.RuleDecoder
 import ro.drivingcoach.platform.recording.SessionFactory
@@ -52,6 +58,8 @@ class AppGraph(
 
     val history = RoomTripHistory(database)
 
+    fun rules() = context.assets.open("config/analytics-v1.json").use { RuleDecoder.decode(it.readBytes()) }
+
     suspend fun health(vehicle: InstanceId) = RoomCapabilityHistory(database).report(vehicle)
 
     private val repository = RoomGarageRepository(database)
@@ -68,12 +76,14 @@ class AppGraph(
             RoomCapabilityHistory(database),
         )
 
-    private val policy by lazy {
+    private val defaultPolicy by lazy {
         context.assets
             .open("config/storage-v1.json")
             .bufferedReader()
             .use { StoragePolicy.parse(it.readText()) }
     }
+
+    private val policy get() = defaultPolicy.withRetentionDays(retentionDays())
 
     suspend fun recoverJournal(): List<InterruptedTrip> =
         withContext(Dispatchers.IO) {
@@ -100,6 +110,7 @@ class AppGraph(
     fun recording(
         selection: GarageSelection,
         resumeId: String? = null,
+        location: Boolean = false,
     ) = SessionFactory { scope ->
         val garage = repository.snapshot()
         check(garage.selection == selection)
@@ -112,14 +123,26 @@ class AppGraph(
         try {
             val frame = link.awaitParked()
             RoomCapabilityHistory(database).record(selection, vehicle, frame, System.currentTimeMillis())
-            val rules = context.assets.open("config/analytics-v1.json").use { RuleDecoder.decode(it.readBytes()) }
-            val motionPeriod =
-                context.assets.open("config/recording-v1.json").bufferedReader().use {
-                    JSONObject(it.readText()).getInt("motionPeriodMicros").also { value -> require(value in 20_000..40_000) }
-                }
+            val rules = rules()
+            val capture =
+                context.assets
+                    .open("config/recording-v1.json")
+                    .bufferedReader()
+                    .use { JSONObject(it.readText()) }
+            val motionPeriod = capture.getInt("motionPeriodMicros").also { require(it in 20_000..40_000) }
             val imuGap = (rules.quality.imuMaxGapSeconds * 1e9).toLong()
             val distanceGap = (rules.quality.speedMaxGapSeconds * 1e9).toLong()
-            val inputs = listOf(link.source()) + PhoneMotion(context, motionPeriod, imuGap).sources()
+            val inputs =
+                buildList {
+                    add(link.source())
+                    PhoneMotion(context, motionPeriod, imuGap).sources().forEach { (name, samples) ->
+                        add(NamedSource.observed(name, samples))
+                    }
+                    if (location) {
+                        val interval = capture.getLong("locationPeriodMillis").also { require(it in 1_000..10_000) }
+                        add(NamedSource.observed("gnss", GnssSource(context, interval).observe()))
+                    }
+                }
             val decoder = requireNotNull(frame.snapshot.decoder)
             val experimental = experimentalEvents()
             val algorithm = if (experimental) "speed-experimental-v1" else "capture-only"
@@ -150,6 +173,33 @@ class AppGraph(
     }
 
     private val preferences = context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE)
+
+    fun appearance() = Appearance.entries.firstOrNull { it.name == preferences.getString("appearance", null) } ?: Appearance.SYSTEM
+
+    fun setAppearance(value: Appearance) {
+        preferences.edit().putString("appearance", value.name).apply()
+    }
+
+    fun retentionDays() = preferences.getInt("raw_retention_days", (defaultPolicy.retentionMillis / 86400000L).toInt()).coerceIn(1, 365)
+
+    suspend fun setRetentionDays(days: Int) {
+        val updated = defaultPolicy.withRetentionDays(days)
+        database.expire(System.currentTimeMillis(), updated)
+        preferences.edit().putInt("raw_retention_days", days).apply()
+    }
+
+    fun syntheticStoredCodes(): List<String> {
+        val fixture =
+            context.assets
+                .open("config/synthetic-diagnostics-v1.json")
+                .bufferedReader()
+                .use { JSONObject(it.readText()) }
+        check(fixture.getInt("version") == 1 && fixture.getString("origin") == "SYNTHETIC")
+        val response = fixture.getString("reply")
+        check(response.length in 4..16 && response.length % 2 == 0)
+        val bytes = response.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        return checkNotNull(StandardDtcDecoder.decode(StandardDtcDecoder.Format.valueOf(fixture.getString("format")), bytes))
+    }
 
     fun developerMode() = preferences.getBoolean("developer_mode", false)
 

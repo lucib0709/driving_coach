@@ -177,3 +177,14 @@ for file in profiles:
     assert json.loads(read(file))["id"] == file.stem and f"| {file.stem} |" in trace
 print(len(seen), "tasks,", sum(map(len, seen.values())), "edges, plan checks passed")
 ```
+
+## Beta execution evidence
+
+| Requirements | Implemented path | Evidence and remaining conditions |
+|---|---|---|
+| P0-003.3, P0-003.4, P0-005.2, P0-005.3 | Standard discovery, bonded setup, exclusive foreground capture and crash-safe journal | B51–B58. Live compatibility and screen-off behavior require H1–H5. |
+| P0-005.4, P0-005.5 | Interrupted-trip summary, explicit parked resume, raw phone motion and optional GPS | B58–B59. Unattended reconnect requires positive vehicle identity under approved policy. H2, H4–H6 are open. |
+| P0-006.2, P0-007.4, P0-008.1, P0-008.3 | Quality-gated speed estimates, recorded event evidence and conservative anticipation report | B58–B59. Mount calibration, lateral coverage, complete scores, annotations and physical labels remain open. |
+| P0-004.2–004.4, P0-010.1 | Synthetic replay and standard stored-code decoding, historic health availability | B59. D05 admission, active read workbench, live trace validation and H3 remain open. |
+| P0-009.1–009.3, P0-010.2 | Trip history, private summaries, local CSV, closed-trip deletion, configurable raw retention and persisted theme | B58–B59. Full reporting, comparable score statistics and H7 remain open. |
+| P0-011, P1-012, P1-013 | Actions beta APK, conservative standard EV applicability and disabled unreviewed enhanced reads | Stable signed release, field qualification, enhanced definitions, ECU/variant evidence and adapter compatibility are separate gates. |

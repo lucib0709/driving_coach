@@ -1,6 +1,7 @@
 package ro.drivingcoach.data.storage
 
 import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.EventType
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.MissingReason
 import ro.drivingcoach.core.domain.Observation
@@ -102,6 +103,24 @@ object ChunkCodec {
             writeDouble(event.minSpeedKmh)
             writeBoolean(event.highIntensity)
             writeInt(event.mergedEpisodes)
+        }
+
+    fun decodeEvent(row: EventEntity): DrivingEvent =
+        DataInputStream(ByteArrayInputStream(row.evidence)).use { input ->
+            with(input) {
+                require(readInt() == VERSION)
+                DrivingEvent(
+                    readUTF(),
+                    EventType.valueOf(readUTF()),
+                    readLong(),
+                    readLong(),
+                    readDouble(),
+                    readDouble(),
+                    readDouble(),
+                    readBoolean(),
+                    readInt(),
+                ).also { require(available() == 0) }
+            }
         }
 
     fun checksum(

@@ -25,23 +25,31 @@ ALLOWED_PERMISSIONS = {
     "android.permission.BLUETOOTH_CONNECT",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+    "android.permission.FOREGROUND_SERVICE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.POST_NOTIFICATIONS",
 }
 
 
 # Every service in the merged manifest must be listed here with its exact foreground type. None means no type.
 KNOWN_SERVICES = {
-    "ro.drivingcoach.platform.recording.RecordingForegroundService": "connectedDevice",
+    "ro.drivingcoach.platform.recording.RecordingForegroundService": "connectedDevice|location",
     "androidx.room.MultiInstanceInvalidationService": None,
 }
 
 
 def verify_service(component):
-    # Services are private, unfiltered and never started by the system at boot. The recorder is typed for the adapter only.
+    # Services are private, unfiltered and never started by the system at boot. Location is declared for explicit per-trip consent.
     name = component.get(ANDROID + "name")
     require(name in KNOWN_SERVICES, f"Unexpected service {name}")
     require(component.get(ANDROID + "exported") == "false", f"Service {name} must not be exported")
-    require(component.get(ANDROID + "foregroundServiceType") == KNOWN_SERVICES[name], f"Unexpected service type for {name}")
+    actual_type = component.get(ANDROID + "foregroundServiceType")
+    expected_type = KNOWN_SERVICES[name]
+    if actual_type is not None and expected_type is not None:
+        require(sorted(actual_type.split("|")) == sorted(expected_type.split("|")), f"Unexpected service type for {name}")
+    else:
+        require(actual_type == expected_type, f"Unexpected service type for {name}")
     require(component.find("intent-filter") is None, f"Service {name} must not declare intent filters")
 
 
@@ -82,7 +90,7 @@ def check_apk(variant, apk):
     require("android.permission.INTERNET" not in tree, "Network permission")
     require(re.search(r":allowBackup\([^)]+\)=false", tree), "Backup allowed")
     require(re.search(r":usesCleartextTraffic\([^)]+\)=false", tree), "Cleartext enabled")
-    require(tree.count("E: uses-permission") == 6, "Unexpected APK permissions")
+    require(tree.count("E: uses-permission") == len(ALLOWED_PERMISSIONS) + 1, "Unexpected APK permissions")
     for permission in sorted(ALLOWED_PERMISSIONS) + [package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]:
         require(f'="{permission}"' in tree, "Missing expected permission")
     with ZipFile(apk) as archive:

@@ -27,14 +27,14 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 003.3 | SOFTWARE_READY | H2 | B52 |
 | 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
 | 004.1 | NOT_STARTED | H2 H3 | — |
-| 004.2 | NOT_STARTED | H3 | — |
-| 004.3 | NOT_STARTED | H3 H7 | — |
-| 004.4 | NOT_STARTED | H3 | — |
+| 004.2 | IN_PROGRESS | H3 | B59 |
+| 004.3 | IN_PROGRESS | H3 H7 | B59 |
+| 004.4 | IN_PROGRESS | H3 | B59 |
 | 005.1 | SOFTWARE_READY | H5 | B47–B49 |
 | 005.2 | SOFTWARE_READY | none | B53–B54 |
 | 005.3 | SOFTWARE_READY | H1 H4 H5 | B55–B57 |
 | 005.4 | IN_PROGRESS | H2 H4 H5 | B58 |
-| 005.5 | IN_PROGRESS | H1 H4 H6 | B58 |
+| 005.5 | IN_PROGRESS | H1 H4 H6 | B58–B59 |
 | 005.6 | NOT_STARTED | H4 H5 | — |
 | 006.1 | NOT_STARTED | H6 | — |
 | 006.2 | IN_PROGRESS | H6 | B58 |
@@ -43,14 +43,14 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.2 | NOT_STARTED | none | — |
 | 007.3 | NOT_STARTED | none | — |
 | 007.4 | IN_PROGRESS | H6 | B58 |
-| 008.1 | NOT_STARTED | none | — |
+| 008.1 | IN_PROGRESS | none | B59 |
 | 008.2 | NOT_STARTED | none | — |
-| 008.3 | NOT_STARTED | none | — |
+| 008.3 | IN_PROGRESS | none | B59 |
 | 009.1 | IN_PROGRESS | H7 | B58 |
 | 009.2 | IN_PROGRESS | none | B58 |
 | 009.3 | IN_PROGRESS | H7 | B58 |
-| 010.1 | NOT_STARTED | H2 H3 | — |
-| 010.2 | NOT_STARTED | H7 | — |
+| 010.1 | IN_PROGRESS | H2 H3 | B59 |
+| 010.2 | IN_PROGRESS | H7 | B59 |
 | 010.3 | NOT_STARTED | H7 | — |
 | 011.1 | NOT_STARTED | none | — |
 | 011.2 | NOT_STARTED | H8 | — |
@@ -463,3 +463,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Service startup rechecks the selected bonded adapter from the visible Trip screen, confirms zero speed and records capability evidence before opening the trip. It takes an independent recording lease. Bluetooth loss closes the recording and preserves a gap. A parked resume creates a new segment only when the persisted context, profile, protocol, firmware and speed responder still match. No unattended resume with weak identity.
 - Phone accelerometer, gyroscope and rotation streams use hardware time and a bundled 25 Hz sampling request. Recording stops when its OBD source ends. Optional GPS and calibrated fusion are outstanding. Speed-derived analysis uses the bundled experimental thresholds with quality gates. The beta exposes qualified events and observed distance, with an unassessed overall score.
 - History uses committed checkpoints and shows retained trip summaries. Closed trips can be removed or exported without vehicle identifiers through the internal storage picker. Hardware H1–H8 remain pending. The owner waived optional beta tests. Existing GitHub Actions gates still apply and are authoritative for APK delivery.
+
+## B59 · GPS opt-in, private settings and beta reports · 2026-12-17
+
+- Per-trip GPS opt-in uses a separate permission and foreground-service type. Location is excluded from summary export. Added persistent appearance, Android system app language selection on API 33+, and explicit retention controls (7, 30 or 90 days). The default retention still comes from the bundled policy.
+- Experimental anticipation reports use recorded speed-eligible distance and time with existing configurable weights and overlap handling. Overall and smoothness scores await mounted-phone calibration and lateral qualification. Room migration 3→4 is additive. Developer Mode can replay an immutable synthetic standard fault-code response. Vehicle Health shows dated signal availability; parked setup shows live standard values.
+- Remaining implementation and eligibility gates include automatic strong-identity reconnect, mount calibration and full fusion, active stationary diagnostics and safe trace tooling, complete reporting and annotation, P1 transport and vehicle-specific integrations. No enhanced request or EV energy signal is enabled without approved variant evidence. Field runs and stable signing still require the appropriate device, adapters, vehicle evidence or owner approval.
+- Resume software work at 006.1 with the mounted-phone calibration and invalidation path. Use the raw motion streams and D08 quality constants already recorded by the beta. Review 004.1 against D05 before enabling any active diagnostic interaction. Track single-vehicle and single-adapter evidence separately for 012–013 and keep all customer-identifying details out of Git.

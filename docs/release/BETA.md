@@ -14,6 +14,6 @@ GitHub runners use temporary debug keys. A later APK with a different signature 
 
 ## Beta coverage
 
-Live standard OBD and phone motion capture depend on verified support at runtime. Trip summaries and CSV export are local. Developer replay uses bundled synthetic data. Experimental speed detections depend on measured cadence and fresh data. EV battery state, regeneration, OEM diagnostics, active fault-code probes, GPS, mounted-phone calibration and overall scores await their own integration or field evidence. The software run ledger and field matrix track that distinction.
+Live standard OBD and phone motion capture depend on verified support at runtime. Trip summaries and CSV export are local. Developer replay uses bundled synthetic data. Experimental speed detections depend on measured cadence and fresh data. Optional GPS uses per-trip consent. EV battery state, regeneration, OEM diagnostics, active fault-code probes, mounted-phone calibration and overall scores await their own integration or field evidence. The software run ledger and field matrix track that distinction.
 
 A stable signed release requires an approved key and delivery destination. Enhanced vehicle access requires reviewed protocol and variant evidence. Neither gate can be established by passing an Android emulator run.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "wake", "heartbeatMaxAgeMillis", "refreshMillis", "motionPeriodMicros"],
+  "required": ["version", "wake", "heartbeatMaxAgeMillis", "refreshMillis", "motionPeriodMicros", "locationPeriodMillis"],
   "properties": {
     "version": {"const": 1},
     "wake": {
@@ -17,6 +17,7 @@
       }
     },
     "heartbeatMaxAgeMillis": {"type": "integer", "minimum": 5000, "maximum": 60000},
+    "locationPeriodMillis": {"type": "integer", "minimum": 1000, "maximum": 10000},
     "motionPeriodMicros": {"type": "integer", "minimum": 20000, "maximum": 40000},
     "refreshMillis": {"type": "integer", "minimum": 1000, "maximum": 30000}
   }

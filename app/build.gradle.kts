@@ -46,6 +46,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":data:vehiclecatalog"))
     implementation(project(":data:storage"))
+    implementation(project(":data:sensors"))
     implementation(project(":feature:garage"))
     implementation(project(":feature:connection"))
     implementation(project(":feature:trip"))

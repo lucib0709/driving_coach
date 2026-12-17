@@ -8,5 +8,6 @@
   },
   "heartbeatMaxAgeMillis": 15000,
   "refreshMillis": 5000,
-  "motionPeriodMicros": 40000
+  "motionPeriodMicros": 40000,
+  "locationPeriodMillis": 1000
 }

@@ -62,4 +62,25 @@
     <string name="health_measured">Semnal valid la ultima verificare</string>
     <string name="health_low_rate">Măsurat cu frecvență redusă</string>
     <string name="health_rate">%1$.1f Hz</string>
+    <string name="trip_location">Înregistrează GPS pentru această cursă</string>
+    <string name="trip_location_detail">Opțional. Poziția precisă rămâne în jurnalul privat și este exclusă din exportul rezumatului.</string>
+    <string name="privacy_retention">Păstrarea datelor brute: %1$d zile</string>
+    <string name="privacy_scope">Datele curselor rămân pe acest dispozitiv. În Istoric poți exporta un rezumat sau șterge o cursă.</string>
+    <string name="privacy_days">%1$d zile</string>
+    <string name="privacy_change">Păstrezi datele brute timp de %1$d zile?</string>
+    <string name="privacy_expiry">Datele brute mai vechi vor fi șterse definitiv. Rezumatele curselor vor rămâne.</string>
+    <string name="history_report">Raportul cursei</string>
+    <string name="history_anticipation_score">Scor experimental de anticipare: %1$.0f/100</string>
+    <string name="history_anticipation_missing">Scor de anticipare indisponibil</string>
+    <string name="history_lower_coverage">Datele valide din mers acoperă cel puțin %1$.0f%% din timpul înregistrat.</string>
+    <string name="history_event_line">%1$s: %2$d</string>
+    <string name="history_e02">Accelerare puternică</string>
+    <string name="history_e01">Decelerare puternică</string>
+    <string name="history_e03">Accelerare urmată de decelerare</string>
+    <string name="history_e04">Accelerație laterală ridicată</string>
+    <string name="history_e05">Schimbări repetate de viteză</string>
+    <string name="history_e10">Grup de evenimente</string>
+    <string name="demo_codes">Coduri stocate sintetice: %1$s</string>
+    <string name="history_recent_distance">%1$s: %2$.2f km distanță observată</string>
+    <string name="history_recent_count">Curse recente cu date comparabile despre distanță: %1$d</string>
 </resources>

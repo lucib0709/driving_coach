@@ -39,7 +39,7 @@ class CheckpointWriter(
     private var previous: CheckpointEntity? = null
     private var usedBytes = 0L
     private var activeSegment = 1L
-    private var lastSpeed: Telemetry.Sample? = null
+    private var lastSpeed: Observation? = null
 
     private class Buffer {
         val observations = mutableListOf<Observation>()
@@ -214,21 +214,29 @@ class CheckpointWriter(
             )
         var tail = lastSpeed
         var distanceDelta: Double? = null
+        var eligibleDistance = 0.0
+        var eligibleTime = 0L
         if (distanceMaxGapNanos != null) {
-            for ((source, item) in rows.map { it.source to it.telemetry }) {
-                if (item is Telemetry.Gap && source in setOf("obd", "journal")) {
+            for (row in rows) {
+                val item = row.telemetry
+                if (item is Telemetry.Gap && row.source in setOf("obd", "journal")) {
                     tail = null
                 } else if (item is Telemetry.Sample && item.signal == Signal.SPEED && item.origin == Origin.STANDARD_OBD) {
                     val speed = (item.reading as? Reading.Measured)?.value
-                    val previousSample = tail
+                    val previousSample = tail?.telemetry as? Telemetry.Sample
                     val previousSpeed = (previousSample?.reading as? Reading.Measured)?.value
                     if (speed != null && previousSpeed != null) {
                         val span = item.at.nanos - previousSample.at.nanos
                         if (span in 1..distanceMaxGapNanos) {
-                            distanceDelta = (distanceDelta ?: 0.0) + (speed + previousSpeed) * span / 7.2e9
+                            val meters = (speed + previousSpeed) * span / 7.2e9
+                            distanceDelta = (distanceDelta ?: 0.0) + meters
+                            if (meters > 0 && tail?.quality == "analysis-eligible" && row.quality == "analysis-eligible") {
+                                eligibleDistance += meters
+                                eligibleTime += span
+                            }
                         }
                     }
-                    tail = item.takeIf { speed != null }
+                    tail = row.takeIf { speed != null }
                 }
             }
         }
@@ -248,7 +256,24 @@ class CheckpointWriter(
             dao.gaps(gaps)
             dao.events(events)
             val distance = distanceDelta?.let { (trip.distanceMeters ?: 0.0) + it } ?: trip.distanceMeters
-            dao.update(trip.copy(cursor = batch, distanceMeters = distance, distanceSource = if (distance == null) null else "obd"))
+            val eligibleMeters =
+                if (eligibleTime >
+                    0
+                ) {
+                    (trip.eligibleDistanceMeters ?: 0.0) + eligibleDistance
+                } else {
+                    trip.eligibleDistanceMeters
+                }
+            val eligibleNanos = if (eligibleTime > 0) (trip.eligibleMovingNanos ?: 0L) + eligibleTime else trip.eligibleMovingNanos
+            dao.update(
+                trip.copy(
+                    cursor = batch,
+                    distanceMeters = distance,
+                    distanceSource = if (distance == null) null else "obd",
+                    eligibleDistanceMeters = eligibleMeters,
+                    eligibleMovingNanos = eligibleNanos,
+                ),
+            )
         }
         usedBytes += chunk.payload.size
         lastSpeed = tail
@@ -279,7 +304,7 @@ class CheckpointWriter(
     }
 }
 
-internal suspend fun CoachDatabase.expire(
+suspend fun CoachDatabase.expire(
     now: Long,
     policy: StoragePolicy,
 ) {

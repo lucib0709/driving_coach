@@ -1,5 +1,7 @@
 package ro.drivingcoach.data.storage
 
+import androidx.room.withTransaction
+import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
@@ -18,7 +20,7 @@ data class HistoryRow(
 )
 
 class RoomTripHistory(
-    database: CoachDatabase,
+    private val database: CoachDatabase,
 ) : TripHistory {
     private val dao = database.trips()
 
@@ -42,6 +44,21 @@ class RoomTripHistory(
             )
         }
     }
+
+    override suspend fun details(id: String): RecordedEvents? =
+        database.withTransaction {
+            val trip = dao.trip(id)?.takeIf { it.outcome != null && !it.quarantined } ?: return@withTransaction null
+            val rows = dao.reportEvents(id, 501)
+            RecordedEvents(
+                rows.take(500).map(ChunkCodec::decodeEvent),
+                rows.size > 500,
+                trip.eligibleDistanceMeters,
+                trip.eligibleMovingNanos,
+                trip.rules,
+                trip.algorithm,
+                trip.segment,
+            )
+        }
 
     override suspend fun delete(id: String): Boolean = dao.deleteClosed(id) == 1
 }

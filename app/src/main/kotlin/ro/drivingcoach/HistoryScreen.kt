@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,8 +30,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ro.drivingcoach.core.analytics.AnnotationLedger
+import ro.drivingcoach.core.analytics.DimensionScore
+import ro.drivingcoach.core.analytics.Exposure
+import ro.drivingcoach.core.analytics.ScoringPipeline
 import ro.drivingcoach.core.designsystem.Panel
-import ro.drivingcoach.core.domain.TripHistory
+import ro.drivingcoach.core.domain.EventType
+import ro.drivingcoach.core.domain.RecordedEvents
+import ro.drivingcoach.core.domain.RuleSet
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
 import java.text.DateFormat
@@ -38,10 +45,14 @@ import java.util.Date
 
 @Composable
 internal fun HistoryScreen(
-    history: TripHistory,
+    graph: AppGraph,
     vehicles: Map<String, String>,
     modifier: Modifier,
 ) {
+    val history = graph.history
+    val rules = remember(graph) { runCatching { graph.rules() }.getOrNull() }
+    var details by remember { mutableStateOf<TripSummary?>(null) }
+    var evidence by remember { mutableStateOf<RecordedEvents?>(null) }
     var rows by remember { mutableStateOf<List<TripSummary>?>(null) }
     var budget by remember { mutableIntStateOf(20) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -87,6 +98,18 @@ internal fun HistoryScreen(
                 }
             }
         }
+    LaunchedEffect(history, details) {
+        evidence = null
+        details?.let { row ->
+            try {
+                evidence = history.details(row.id)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                error = true
+            }
+        }
+    }
     LaunchedEffect(history, refresh, budget) {
         try {
             rows = history.recent(Long.MAX_VALUE, budget)
@@ -106,6 +129,23 @@ internal fun HistoryScreen(
         } else if (summaries.isEmpty()) {
             item { Panel { Text(stringResource(R.string.no_history)) } }
         } else {
+            val comparable = comparableDistance(summaries)
+            if (comparable != null) {
+                val (vehicle, count, kilometers) = comparable
+                item {
+                    Panel {
+                        Text(
+                            stringResource(
+                                R.string.history_recent_distance,
+                                vehicles[vehicle] ?: stringResource(R.string.history_vehicle_removed),
+                                kilometers,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(stringResource(R.string.history_recent_count, count))
+                    }
+                }
+            }
             items(summaries, key = { it.id }) { row ->
                 Panel {
                     Text(DateFormat.getDateTimeInstance().format(Date(row.startUtc)), style = MaterialTheme.typography.titleMedium)
@@ -115,7 +155,7 @@ internal fun HistoryScreen(
                     row.observedNanos?.let { Text(stringResource(R.string.history_minutes, it / 60_000_000_000.0)) }
                     row.distanceMeters?.let { Text(stringResource(R.string.history_distance, it / 1000.0)) }
                     row.eventCount?.let { Text(stringResource(R.string.history_events, it)) }
-                    Text(stringResource(R.string.history_unassessed))
+                    OutlinedButton(onClick = { details = row }) { Text(stringResource(R.string.history_report)) }
                     if (row.rawExpired || row.quarantined) Text(stringResource(R.string.history_limited))
                     OutlinedButton(
                         onClick = {
@@ -136,6 +176,15 @@ internal fun HistoryScreen(
                 item { TextButton(onClick = { budget += 20 }) { Text(stringResource(R.string.history_older)) } }
             }
         }
+    }
+    details?.let { row ->
+        val report = evidence
+        AlertDialog(
+            onDismissRequest = { details = null },
+            title = { Text(stringResource(R.string.history_report)) },
+            text = { ReportEvidence(row, report, rules) },
+            confirmButton = { TextButton(onClick = { details = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
     }
     delete?.let { row ->
         AlertDialog(
@@ -158,4 +207,83 @@ internal fun HistoryScreen(
             dismissButton = { TextButton(onClick = { delete = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
+}
+
+private data class RecentDistance(
+    val vehicle: String,
+    val count: Int,
+    val kilometers: Double,
+)
+
+private fun comparableDistance(summaries: List<TripSummary>): RecentDistance? {
+    val reference = summaries.firstOrNull { it.outcome == TripOutcome.COMPLETED && it.distanceMeters != null } ?: return null
+    val known =
+        summaries.filter {
+            it.vehicleId == reference.vehicleId &&
+                it.rules == reference.rules &&
+                it.outcome == TripOutcome.COMPLETED &&
+                it.distanceMeters != null
+        }
+    return RecentDistance(reference.vehicleId, known.size, known.sumOf { checkNotNull(it.distanceMeters) } / 1000)
+}
+
+@Composable
+private fun ReportEvidence(
+    summary: TripSummary,
+    evidence: RecordedEvents?,
+    rules: RuleSet?,
+) {
+    val exposure = exposure(summary, evidence)
+    val versionMatches = rules != null && evidence?.rules == "${rules.version}-${rules.digest}"
+    val anticipation =
+        if (rules != null && evidence != null && versionMatches && exposure != null) {
+            ScoringPipeline.run(evidence.rows, exposure, rules.score, rules.quality, AnnotationLedger()).report.anticipation
+        } else {
+            null
+        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (anticipation is DimensionScore.Assessed) {
+            Text(stringResource(R.string.history_anticipation_score, anticipation.value))
+        } else {
+            Text(stringResource(R.string.history_anticipation_missing))
+        }
+        Text(stringResource(R.string.history_unassessed))
+        exposure?.let { Text(stringResource(R.string.history_lower_coverage, it.movingTimeCoverage * 100)) }
+        val events =
+            evidence
+                ?.rows
+                .orEmpty()
+                .groupingBy { it.type }
+                .eachCount()
+        events.entries.sortedBy { it.key }.forEach { (type, count) ->
+            val label =
+                when (type) {
+                    EventType.E01 -> R.string.history_e01
+                    EventType.E02 -> R.string.history_e02
+                    EventType.E03 -> R.string.history_e03
+                    EventType.E04 -> R.string.history_e04
+                    EventType.E05 -> R.string.history_e05
+                    EventType.E10 -> R.string.history_e10
+                }
+            Text(stringResource(R.string.history_event_line, stringResource(label), count))
+        }
+    }
+}
+
+private fun exposure(
+    summary: TripSummary,
+    evidence: RecordedEvents?,
+): Exposure? {
+    if (evidence == null ||
+        evidence.algorithm != "speed-experimental-v1" ||
+        evidence.limitReached ||
+        evidence.rows.size.toLong() != summary.eventCount ||
+        summary.outcome != TripOutcome.COMPLETED
+    ) {
+        return null
+    }
+    val time = summary.observedNanos?.takeIf { it > 0 } ?: return null
+    val moving = evidence.eligibleMovingNanos?.takeIf { it in 1..time } ?: return null
+    val distance = evidence.eligibleDistanceMeters?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+    return Exposure(distance / 1000, moving.toDouble() / time)
 }

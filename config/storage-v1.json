@@ -4,5 +4,5 @@
   "rawBudgetMiB": 512,
   "reserveMiB": 128,
   "queueCapacity": 1024,
-  "checkpointMillis": 4000
+  "checkpointMillis": 3000
 }

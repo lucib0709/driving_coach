@@ -9,6 +9,11 @@ class StoragePolicy private constructor(
     val capacity: Int,
     val checkpointMillis: Long,
 ) {
+    fun withRetentionDays(days: Int): StoragePolicy {
+        require(days in 1..365)
+        return StoragePolicy(days * 86400000L, rawBudget, reserve, capacity, checkpointMillis)
+    }
+
     companion object {
         fun parse(json: String): StoragePolicy {
             val data = JSONObject(json)

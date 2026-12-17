@@ -112,6 +112,20 @@ interface TripDao {
         limit: Int,
     ): List<HistoryRow>
 
+    @Query(
+        """
+        SELECT e.* FROM event_delta e JOIN trip t ON t.tripId = e.tripId
+        WHERE e.tripId = :id AND t.outcome IS NOT NULL AND t.quarantined = 0
+          AND (e.segment < t.segment OR (e.segment = t.segment AND e.batch <= t.cursor))
+          AND LENGTH(e.evidence) <= 1024
+        ORDER BY e.segment, e.batch, e.position LIMIT :limit
+        """,
+    )
+    suspend fun reportEvents(
+        id: String,
+        limit: Int,
+    ): List<EventEntity>
+
     @Query("DELETE FROM trip WHERE tripId = :id AND outcome IS NOT NULL")
     suspend fun deleteClosed(id: String): Int
 

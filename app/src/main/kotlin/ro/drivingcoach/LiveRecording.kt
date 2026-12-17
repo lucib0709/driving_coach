@@ -22,6 +22,7 @@ import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.core.domain.Tick
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal object RecordingClock : SessionClock {
     override fun elapsed() = Tick(SystemClock.elapsedRealtimeNanos())
@@ -34,6 +35,7 @@ internal class LiveRecording(
     scope: CoroutineScope,
     frames: kotlinx.coroutines.flow.Flow<SetupFrame>,
 ) : OwnedLease {
+    private val released = AtomicBoolean()
     private val activated = CompletableDeferred<Unit>()
     private val ready = CompletableDeferred<SetupFrame>()
     private val observations = Channel<Observation>()
@@ -72,9 +74,10 @@ internal class LiveRecording(
     }
 
     // An ended transport is reported by the stream. Release is the only explicit relinquishment.
-    override fun isCurrent(): Boolean = capture.isActive
+    override fun isCurrent(): Boolean = !released.get()
 
     override suspend fun release() {
+        released.set(true)
         withContext(NonCancellable) {
             capture.cancelAndJoin()
             observations.cancel()

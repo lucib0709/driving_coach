@@ -25,6 +25,8 @@ data class TripEntity(
     val expired: Boolean = false,
     val distanceMeters: Double? = null,
     val distanceSource: String? = null,
+    val eligibleDistanceMeters: Double? = null,
+    val eligibleMovingNanos: Long? = null,
 )
 
 @Entity(

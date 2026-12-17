@@ -30,7 +30,7 @@ dependencyResolutionManagement {
 rootProject.name = "DrivingCoach"
 include(":app")
 include(":core:domain", ":core:application", ":core:analytics", ":core:designsystem")
-include(":data:vehiclecatalog", ":data:obd", ":data:storage", ":test:replay")
+include(":data:vehiclecatalog", ":data:obd", ":data:storage", ":data:sensors", ":test:replay")
 include(":feature:garage")
 include(":feature:connection")
 include(":feature:trip")

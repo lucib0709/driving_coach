@@ -20,6 +20,11 @@ fun interface SessionFactory {
     suspend fun create(scope: CoroutineScope): RecordingControl
 }
 
+internal data class StartRequest(
+    val standard: SessionFactory,
+    val withLocation: SessionFactory?,
+)
+
 // The only door between the UI and the service. The UI reads state and requests start or stop. It never touches capture.
 // Status reports a live trip only while a service session exists, and it falls back to Interrupted if that owner vanishes.
 object ServiceControl {
@@ -30,7 +35,7 @@ object ServiceControl {
 
     private var factory: SessionFactory? = null
     private var config: RecordingConfig? = null
-    private var requestedFactory: SessionFactory? = null
+    private var requestedFactory: StartRequest? = null
     private var token: String? = null
     private var stopper: (() -> Unit)? = null
 
@@ -57,6 +62,7 @@ object ServiceControl {
         context: Context,
         parked: Boolean,
         sessions: SessionFactory? = null,
+        withLocation: SessionFactory? = null,
     ): LaunchState =
         synchronized(lock) {
             if (launching.value == LaunchState.Starting || state.value is RecordingStatus.Recording) return launching.value
@@ -67,7 +73,7 @@ object ServiceControl {
             val denial = LaunchChecks.evaluate(Build.VERSION.SDK_INT, requested != null && config != null, parked, granted)
             if (denial != null) return LaunchState.Failed(denial).also { launching.value = it }
             val fresh = UUID.randomUUID().toString()
-            requestedFactory = requested
+            requestedFactory = StartRequest(requireNotNull(requested), withLocation)
             token = fresh
             state.value = RecordingStatus.Idle
             launching.value = LaunchState.Starting
@@ -102,7 +108,7 @@ object ServiceControl {
 
     internal fun settings(): RecordingConfig? = synchronized(lock) { config }
 
-    internal fun sessions(): SessionFactory? =
+    internal fun sessions(): StartRequest? =
         synchronized(lock) {
             requestedFactory.also { requestedFactory = null }
         }

@@ -43,6 +43,11 @@ enum class Signal(
     SHORT_TRIM_B1("%"),
     LONG_TRIM_B1("%"),
     FUEL_LEVEL("%"),
+    GNSS_LATITUDE("°"),
+    GNSS_LONGITUDE("°"),
+    GNSS_SPEED("m/s"),
+    GNSS_BEARING("°"),
+    GNSS_ACCURACY("m"),
     PHONE_ACCEL_X("m/s²"),
     PHONE_ACCEL_Y("m/s²"),
     PHONE_ACCEL_Z("m/s²"),
@@ -90,7 +95,7 @@ sealed interface Telemetry {
         val dropped: Long,
     ) : Telemetry {
         init {
-            require(dropped > 0 || (reason == GapReason.DISCONNECTED && dropped == 0L))
+            require(dropped > 0 || (reason in setOf(GapReason.DISCONNECTED, GapReason.SENSOR_GAP) && dropped == 0L))
         }
     }
 }

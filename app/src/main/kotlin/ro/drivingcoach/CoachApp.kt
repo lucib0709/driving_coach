@@ -83,8 +83,9 @@ fun CoachApp(graph: AppGraph) {
     var intro by rememberSaveable { mutableStateOf(true) }
     var tab by rememberSaveable { mutableStateOf(Tab.GARAGE) }
     var demo by rememberSaveable { mutableStateOf(false) }
+    var showCodes by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(serviceBusy) { if (serviceBusy) demo = false }
-    var theme by rememberSaveable { mutableStateOf(Appearance.SYSTEM) }
+    var theme by remember(graph) { mutableStateOf(graph.appearance()) }
     var health by remember { mutableStateOf<InstanceId?>(null) }
     var developer by remember(graph) { mutableStateOf(graph.developerMode()) }
     var events by remember(graph) { mutableStateOf(graph.experimentalEvents()) }
@@ -130,9 +131,21 @@ fun CoachApp(graph: AppGraph) {
             val area = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)
             when {
                 selected != null -> PermissionHost(graph.connection, selected.first, selected.second, area, closeConnection)
-                demo -> Demo(area, graph.connection) { demo = false }
+                demo ->
+                    Demo(
+                        area,
+                        graph.connection,
+                        codes = if (showCodes) remember(graph) { runCatching { graph.syntheticStoredCodes() }.getOrNull() } else null,
+                    ) {
+                        showCodes = false
+                        demo = false
+                    }
                 health != null -> HealthScreen(graph, requireNotNull(health), area) { health = null }
-                intro -> Welcome(area, { intro = false }, { demo = true })
+                intro ->
+                    Welcome(area, { intro = false }, {
+                        showCodes = false
+                        demo = true
+                    })
                 tab == Tab.GARAGE ->
                     GarageScreen(garage, area) {
                         val current = garage.state.value.garage ?: return@GarageScreen
@@ -156,14 +169,17 @@ fun CoachApp(graph: AppGraph) {
                             ?.vehicles
                             .orEmpty()
                             .associate { it.id.value to (it.nickname ?: it.catalogId) }
-                    HistoryScreen(graph.history, cars, area)
+                    HistoryScreen(graph, cars, area)
                 }
                 else ->
                     LazyColumn(area, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         item { Heading(stringResource(tab.title)) }
                         item {
                             Panel {
-                                ThemePicker(theme) { theme = it }
+                                ThemePicker(theme) { choice ->
+                                    theme = choice
+                                    graph.setAppearance(choice)
+                                }
                             }
                         }
                         item {
@@ -179,6 +195,7 @@ fun CoachApp(graph: AppGraph) {
                                 )
                             }
                         }
+                        item { RetentionSettings(graph, enabled = !serviceBusy) }
                         item {
                             val snapshot by garage.state.collectAsState()
                             snapshot.garage?.selection?.vehicleId?.let { id ->
@@ -250,6 +267,7 @@ private fun Welcome(
 private fun Demo(
     modifier: Modifier,
     connection: ConnectVehicle,
+    codes: List<String>? = null,
     close: () -> Unit,
 ) {
     var values by remember { mutableStateOf(emptyList<String>()) }
@@ -280,6 +298,9 @@ private fun Demo(
                     )
                 }
                 Text(stringResource(R.string.demo_gap))
+                if (!codes.isNullOrEmpty()) {
+                    Text(stringResource(R.string.demo_codes, codes.joinToString(", ")))
+                }
             }
         }
         item { Button(onClick = close) { Text(stringResource(R.string.close_demo)) } }

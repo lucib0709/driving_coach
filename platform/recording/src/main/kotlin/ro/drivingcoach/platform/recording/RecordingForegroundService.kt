@@ -1,9 +1,11 @@
 package ro.drivingcoach.platform.recording
 
+import android.Manifest
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.BatteryManager
 import android.os.Build
@@ -73,14 +75,20 @@ class RecordingForegroundService : Service() {
         val token = intent.getStringExtra(EXTRA_TOKEN)
         val valid = ServiceControl.claim(token)
         if (!valid && session != null) return
-        val promoted = promote(token)
+        val request = if (valid) ServiceControl.sessions() else null
+        val locate = request?.withLocation
+        val locationEnabled =
+            locate != null &&
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                promote(token, location = true)
+        val promoted = locationEnabled || promote(token, location = false)
         if (!promoted) {
             if (valid) ServiceControl.fail(LaunchDenial.PROMOTION_FAILED)
             stopSelf(startId)
             return
         }
         val config = ServiceControl.settings()
-        val factory = if (valid) ServiceControl.sessions() else null
+        val factory = if (locationEnabled) locate else request?.standard
         if (!valid || session != null || config == null || factory == null) {
             if (valid && (config == null || factory == null)) ServiceControl.fail(LaunchDenial.NOT_READY)
             if (session == null) {
@@ -123,11 +131,17 @@ class RecordingForegroundService : Service() {
     }
 
     // Promotion is the only point where the platform can refuse. Nothing claims capture before it succeeds.
-    private fun promote(token: String?): Boolean =
+    private fun promote(
+        token: String?,
+        location: Boolean,
+    ): Boolean =
         try {
             val notification = RecordingNotification.build(this, RecordingStatus.Idle, System.currentTimeMillis(), token)
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(RecordingNotification.ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+                val types =
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                        (if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+                startForeground(RecordingNotification.ID, notification, types)
             } else {
                 startForeground(RecordingNotification.ID, notification)
             }

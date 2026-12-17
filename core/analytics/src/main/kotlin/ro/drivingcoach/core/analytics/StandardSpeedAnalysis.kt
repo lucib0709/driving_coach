@@ -32,11 +32,14 @@ class StandardSpeedAnalysis(
     private val oscillation = SpeedOscillationDetector(rules.events.getValue(EventType.E05))
     private val cluster = EventClusterDetector(rules.events.getValue(EventType.E10))
     private var lastClusterInput = -1L
+    var acceptedMotion: Boolean = false
+        private set
 
     fun accept(
         nanos: Long,
         speedKmh: Double,
     ): List<DrivingEvent> {
+        acceptedMotion = false
         val prior = lastSecond.lastOrNull()
         if (prior != null && nanos - prior.nanos !in 1..maxGap) reset()
         lastSecond.addLast(Point(nanos, speedKmh))
@@ -64,6 +67,7 @@ class StandardSpeedAnalysis(
             clearEpisodes()
             return emptyList()
         }
+        acceptedMotion = true
         val sample = MotionSample(nanos, speedKmh, slope, null, false)
         val events = thresholds.flatMap { it.accept(sample) } + sequence.accept(sample) + oscillation.accept(sample)
         return withClusters(events)
@@ -73,7 +77,7 @@ class StandardSpeedAnalysis(
 
     private fun withClusters(events: List<DrivingEvent>): List<DrivingEvent> =
         events +
-            events.sortedBy { it.endNanos }.mapNotNull { event ->
+            events.filter { it.type == EventType.E01 }.sortedBy { it.endNanos }.mapNotNull { event ->
                 if (event.endNanos < lastClusterInput) return@mapNotNull null
                 lastClusterInput = event.endNanos
                 cluster.accept(event)

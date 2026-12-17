@@ -63,4 +63,25 @@
     <string name="health_measured">Qualified at the last check</string>
     <string name="health_low_rate">Measured with limited rate</string>
     <string name="health_rate">%1$.1f Hz</string>
+    <string name="trip_location">Record GPS for this trip</string>
+    <string name="trip_location_detail">Optional. Precise location stays in the private trip journal and is excluded from summary export.</string>
+    <string name="privacy_retention">Raw trip data retention: %1$d days</string>
+    <string name="privacy_scope">Trip data stays on this device. History lets you export a summary or delete a trip.</string>
+    <string name="privacy_days">%1$d days</string>
+    <string name="privacy_change">Keep raw data for %1$d days?</string>
+    <string name="privacy_expiry">Older raw data will be permanently deleted. Trip summaries will remain.</string>
+    <string name="history_report">Trip report</string>
+    <string name="history_anticipation_score">Experimental anticipation score: %1$.0f/100</string>
+    <string name="history_anticipation_missing">Anticipation score unavailable</string>
+    <string name="history_lower_coverage">Qualified moving data covers at least %1$.0f%% of recorded time.</string>
+    <string name="history_event_line">%1$s: %2$d</string>
+    <string name="history_e02">Hard acceleration</string>
+    <string name="history_e01">Hard deceleration</string>
+    <string name="history_e03">Acceleration followed by deceleration</string>
+    <string name="history_e04">High lateral acceleration</string>
+    <string name="history_e05">Repeated speed changes</string>
+    <string name="history_e10">Cluster of events</string>
+    <string name="demo_codes">Synthetic stored codes: %1$s</string>
+    <string name="history_recent_distance">%1$s: %2$.2f km of observed distance</string>
+    <string name="history_recent_count">Recent trips with comparable distance data: %1$d</string>
 </resources>

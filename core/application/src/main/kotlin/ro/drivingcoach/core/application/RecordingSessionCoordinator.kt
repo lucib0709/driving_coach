@@ -3,9 +3,12 @@ package ro.drivingcoach.core.application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
@@ -57,6 +61,8 @@ class NamedSource private constructor(
 // Implementations must not block. A failure disables analysis for the trip and never stops capture.
 interface SessionAnalysis {
     fun accept(observation: Observation): List<DrivingEvent>
+
+    fun usedForAnalysis(observation: Observation): Boolean = false
 
     fun finish(): List<DrivingEvent> = emptyList()
 
@@ -201,11 +207,23 @@ class RecordingSessionCoordinator(
             return reject("invalid source aliases")
         }
         val tripId = ids.next()
-        // The trip row, revisions and first segment are durable before any status claims recording.
+        // Once the journal transaction starts, cancellation must either leave no row or finalize that row.
+        var opened = false
         try {
-            store.open(tripId, vehicleId, adapterId)
+            withContext(NonCancellable) {
+                store.open(tripId, vehicleId, adapterId)
+                opened = true
+            }
+            currentCoroutineContext().ensureActive()
+            scope.coroutineContext.ensureActive()
         } catch (failure: CancellationException) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { lease.release() }
+            withContext(NonCancellable) {
+                try {
+                    if (opened) runCatching { store.finish(tripId, TripOutcome.INTERRUPTED) }
+                } finally {
+                    lease.release()
+                }
+            }
             throw failure
         } catch (failure: Exception) {
             return reject("trip could not be opened")
@@ -329,7 +347,8 @@ class RecordingSessionCoordinator(
                 }
             }
             try {
-                store.append(session.tripId, entry, events)
+                val proven = entry.quality == "qualified" && runCatching { session.analysis.usedForAnalysis(entry) }.getOrDefault(false)
+                store.append(session.tripId, if (proven) entry.copy(quality = "analysis-eligible") else entry, events)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
