@@ -432,3 +432,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Tests (JVM, synthetic scripts in `SessionScripts.kt`): 42 in `:core:application`, including concurrent start, not-ready launcher, lease release on every rejection, out-of-order, queue overflow, status quality and elapsed time, analysis events and failure, journal failure, stop cancelling collectors, stale samples after stop, and relaunch.
 - Local gate: `ktlintCheck architectureCheck test replayTest :app:compileDebugAndroidTestKotlin :app:lintDebug` passed. Hosted result is in the next entry.
 - Limits: no foreground service yet (005.3), no reconnect (005.4), no live sources wired. Physical: none for this task.
+
+## B54 · 005.2 hosted software gate · 2026-12-17
+
+- [Android run 50057703469](https://github.com/lucib0709/driving_coach/actions/runs/50057703469) on `b4b1b27` passed all jobs on attempt 1: `checks`, `emulator (36)`, `emulator (26)` (offline gate waived per B41), `build` and `verify-download`. [Debug 0.1.0 ZIP](https://github.com/lucib0709/driving_coach/actions/runs/50057703469/artifacts/17120606073).
+- 005.2 is SOFTWARE_READY. The coordinator is covered by JVM tests with synthetic sources only. Nothing in the app starts it yet, and no foreground service owns it, so no background recording is claimed. Next: 005.3 foreground service (physical H1, H4, H5 pending).
