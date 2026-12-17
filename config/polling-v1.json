@@ -1,11 +1,112 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "proposed",
   "notes": "Intervals are proposals. Measured support, freshness and throughput must replace them at H2 before any field claim.",
   "signals": [
-    { "pid": "010D", "signal": "SPEED", "intervalMillis": 500, "priority": 1 },
-    { "pid": "010C", "signal": "RPM", "intervalMillis": 1000, "priority": 2 },
-    { "pid": "0104", "signal": "LOAD", "intervalMillis": 2000, "priority": 3 },
-    { "pid": "0105", "signal": "COOLANT", "intervalMillis": 5000, "priority": 4 }
-  ]
+    {
+      "pid": "010D",
+      "signal": "SPEED",
+      "intervalMillis": 400,
+      "priority": 1
+    },
+    {
+      "pid": "0149",
+      "signal": "PEDAL_D",
+      "intervalMillis": 1000,
+      "priority": 2
+    },
+    {
+      "pid": "014A",
+      "signal": "PEDAL_E",
+      "intervalMillis": 1000,
+      "priority": 2
+    },
+    {
+      "pid": "014B",
+      "signal": "PEDAL_F",
+      "intervalMillis": 1000,
+      "priority": 2
+    },
+    {
+      "pid": "010C",
+      "signal": "RPM",
+      "intervalMillis": 1000,
+      "priority": 3
+    },
+    {
+      "pid": "0104",
+      "signal": "LOAD",
+      "intervalMillis": 1000,
+      "priority": 4
+    },
+    {
+      "pid": "0111",
+      "signal": "THROTTLE",
+      "intervalMillis": 1000,
+      "priority": 4
+    },
+    {
+      "pid": "0110",
+      "signal": "MAF",
+      "intervalMillis": 2000,
+      "priority": 5
+    },
+    {
+      "pid": "010B",
+      "signal": "MAP",
+      "intervalMillis": 2000,
+      "priority": 5
+    },
+    {
+      "pid": "015E",
+      "signal": "FUEL_RATE",
+      "intervalMillis": 2000,
+      "priority": 5
+    },
+    {
+      "pid": "0105",
+      "signal": "COOLANT",
+      "intervalMillis": 5000,
+      "priority": 6
+    },
+    {
+      "pid": "010F",
+      "signal": "INTAKE_TEMP",
+      "intervalMillis": 5000,
+      "priority": 6
+    },
+    {
+      "pid": "0142",
+      "signal": "ECU_VOLTAGE",
+      "intervalMillis": 5000,
+      "priority": 6
+    },
+    {
+      "pid": "015C",
+      "signal": "OIL_TEMP",
+      "intervalMillis": 5000,
+      "priority": 6
+    },
+    {
+      "pid": "0106",
+      "signal": "SHORT_TRIM_B1",
+      "intervalMillis": 5000,
+      "priority": 6
+    },
+    {
+      "pid": "0107",
+      "signal": "LONG_TRIM_B1",
+      "intervalMillis": 5000,
+      "priority": 6
+    },
+    {
+      "pid": "012F",
+      "signal": "FUEL_LEVEL",
+      "intervalMillis": 10000,
+      "priority": 7
+    }
+  ],
+  "failureLimit": 3,
+  "rateWindow": 8,
+  "staleIntervals": 2
 }

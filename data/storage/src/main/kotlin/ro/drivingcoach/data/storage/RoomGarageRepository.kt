@@ -42,6 +42,7 @@ class RoomGarageRepository(
             if (current?.vehicleId == id.value) {
                 writeSelection(null, current.driverId, current.adapterId, atMillis)
             }
+            db.capabilities().deleteForVehicle(id.value)
             dao.deleteVehicle(id.value)
         }
     }

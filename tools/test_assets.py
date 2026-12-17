@@ -6,7 +6,7 @@ import unittest
 
 from jsonschema import ValidationError
 
-from assets import analytics, profiles, read_json
+from assets import analytics, connection, profiles, read_json
 
 
 class AssetTest(unittest.TestCase):
@@ -38,3 +38,11 @@ class AssetTest(unittest.TestCase):
         data["score"]["overallWeights"]["smoothness"] = 0.8
         with self.assertRaisesRegex(ValueError, "Score weights"):
             analytics(json.dumps(data))
+
+    def test_polling_requires_exact_inventory_and_bounded_rates(self):
+        for key, value in [("pid", "0149"), ("pid", "2200"), ("signal", "RPM"),
+                           ("intervalMillis", 0), ("priority", True)]:
+            plan = json.loads(Path("config/polling-v1.json").read_text())
+            plan["signals"][0][key] = value
+            with self.assertRaises(ValueError):
+                connection(json.dumps(plan))

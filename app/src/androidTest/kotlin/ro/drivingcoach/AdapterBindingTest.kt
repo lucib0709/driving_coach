@@ -21,8 +21,10 @@ import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.SetupSource
 import ro.drivingcoach.core.domain.SetupTarget
 import ro.drivingcoach.core.domain.Signal
+import ro.drivingcoach.core.domain.Tick
 import ro.drivingcoach.core.domain.VehicleInstance
 import ro.drivingcoach.data.storage.CoachDatabase
+import ro.drivingcoach.data.storage.RoomCapabilityHistory
 import ro.drivingcoach.data.storage.RoomGarageRepository
 import ro.drivingcoach.data.vehiclecatalog.BundledCatalog
 
@@ -46,7 +48,14 @@ class AdapterBindingTest {
         object : SetupSource {
             override fun observe(target: SetupTarget) =
                 flow {
-                    val snapshot = CapabilitySnapshot("synthetic-test", Origin.STANDARD_OBD, setOf(Signal.SPEED))
+                    val snapshot =
+                        CapabilitySnapshot(
+                            "synthetic-test",
+                            Origin.STANDARD_OBD,
+                            setOf(Signal.SPEED),
+                            observedAt = Tick(1),
+                            decoder = "test",
+                        )
                     emit(SetupFrame(snapshot, null, evidence, emptyMap(), emptyMap(), null))
                     if (revoke) throw SecurityException()
                 }
@@ -72,7 +81,7 @@ class AdapterBindingTest {
                 repo.saveVehicle(vehicle)
                 repo.select(vehicle.id, null, null, 1)
                 val selection = repo.snapshot().selection
-                val service = ConnectVehicle(repo, catalog, repo, directory, source, source)
+                val service = ConnectVehicle(repo, catalog, repo, directory, source, source, RoomCapabilityHistory(db))
 
                 suspend fun connect() = service.connect(selection, choice, parked = true, consent = true).toList()
                 assertEquals(ConnectionState.Failed(LinkFailure.PERMISSION), connect().last())

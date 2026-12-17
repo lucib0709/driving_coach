@@ -26,7 +26,7 @@ class ConnectionSources(
     private fun policy(): LinkPolicy {
         val timing = config("connection")
         val plan = config("polling")
-        require(timing.getInt("version") == 1 && plan.getString("version") == "0.1.0")
+        require(timing.getInt("version") == 1 && plan.getString("version") == "0.2.0")
 
         fun duration(key: String) = timing.getLong(key).also { require(it in 50..30000) }
         require(duration("idleMillis") <= 250)
@@ -48,7 +48,20 @@ class ConnectionSources(
                 )
             }
         require(entries.isNotEmpty() && entries.distinctBy { it.read }.size == entries.size)
-        return LinkPolicy(duration("connectMillis"), duration("firstReplyMillis"), duration("replyMillis"), duration("idleMillis"), entries)
+        require(entries.map { it.read }.toSet() == StandardRead.entries.filter { it.signal != null }.toSet())
+        val quality = config("analytics").getJSONObject("quality")
+        return LinkPolicy(
+            duration("connectMillis"),
+            duration("firstReplyMillis"),
+            duration("replyMillis"),
+            duration("idleMillis"),
+            entries,
+            plan.getInt("failureLimit").also { require(it in 1..5) },
+            plan.getInt("rateWindow").also { require(it in 2..32) },
+            plan.getInt("staleIntervals").also { require(it in 1..4) },
+            quality.getDouble("speedMinHz").also { require(it.isFinite() && it > 0) },
+            (quality.getDouble("speedMaxGapSeconds") * 1e9).toLong().also { require(it > 0) },
+        )
     }
 
     fun source(demo: Boolean): SetupSource =
@@ -101,7 +114,8 @@ internal class ReplaySocket(
         val response =
             when (frame.decodeToString().trim()) {
                 "ATD", "ATH0" -> "OK"
-                "ATDPN" -> "A6"
+                "ATDPN" -> "A3"
+                "ATI" -> "SYNTHETIC"
                 "0100", "010D" -> responses.removeFirst()
                 else -> error("Unexpected replay request")
             }

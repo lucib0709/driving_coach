@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import ro.drivingcoach.core.domain.AdapterDirectory
+import ro.drivingcoach.core.domain.CapabilityHistory
 import ro.drivingcoach.core.domain.GarageRepository
 import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.IdentityEvidence
@@ -54,6 +55,7 @@ class ConnectVehicle(
     private val directory: AdapterDirectory,
     private val source: SetupSource,
     private val replay: SetupSource,
+    private val history: CapabilityHistory,
     private val utc: () -> Long = System::currentTimeMillis,
 ) {
     suspend fun paired(): List<PairedAdapter> = directory.paired(garage.snapshot().adapters)
@@ -85,6 +87,7 @@ class ConnectVehicle(
                 if (current.vehicleId != vehicle.id || current.adapterId != binding.id || binder.currentSelection() != current) {
                     throw LinkException(LinkFailure.SELECTION)
                 }
+                if (latest?.snapshot?.revision != frame.snapshot.revision) history.record(current, vehicle, frame, utc())
                 latest = frame
                 emit(ConnectionState.Connected(current, frame))
             }

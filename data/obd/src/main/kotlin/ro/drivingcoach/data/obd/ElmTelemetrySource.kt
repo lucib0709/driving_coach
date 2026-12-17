@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import ro.drivingcoach.core.domain.CapabilitySnapshot
 import ro.drivingcoach.core.domain.IdentityEvidence
 import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.LeaseMode
@@ -28,11 +27,10 @@ import ro.drivingcoach.core.domain.SessionLease
 import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.SetupSource
 import ro.drivingcoach.core.domain.SetupTarget
-import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.core.domain.StandardRead
 import ro.drivingcoach.core.domain.Telemetry
 import ro.drivingcoach.core.domain.Tick
-import java.util.UUID
+import java.security.MessageDigest
 
 internal data class LinkPolicy(
     val connect: Long,
@@ -40,6 +38,11 @@ internal data class LinkPolicy(
     val reply: Long,
     val idle: Long,
     val entries: List<PollEntry>,
+    val failureLimit: Int,
+    val rateWindow: Int,
+    val staleIntervals: Int,
+    val speedMinHz: Double,
+    val speedMaxGapNanos: Long,
 )
 
 internal class ElmTelemetrySource(
@@ -80,7 +83,7 @@ internal class ElmTelemetrySource(
         val target: SetupTarget,
     ) {
         private val transport = CheckedTransport(arbiter, socket)
-        private val parser = ElmExchange(headersOn = false, allowedResponders = emptySet())
+        private var parser = ElmExchange(maxBytes = 512, headersOn = false, allowedResponders = emptySet())
         private val origin = if (synthetic) Origin.SYNTHETIC else Origin.STANDARD_OBD
 
         // Await a child so cancellation closes RFCOMM before structured concurrency waits for blocking I/O.
@@ -125,6 +128,9 @@ internal class ElmTelemetrySource(
                         .split('\r', '\n')
                         .map { it.trim().replace(" ", "") }
                         .filter { it.isNotEmpty() }
+                if (lines.any { it.contains("ERROR") || it.contains("STOPPED") || it.contains("UNABLETOCONNECT") }) {
+                    throw LinkException(LinkFailure.PROTOCOL)
+                }
                 if (lines.firstOrNull() == read.command) lines.drop(1) else lines
             }
 
@@ -151,26 +157,48 @@ internal class ElmTelemetrySource(
             return value
         }
 
-        private suspend fun discover(): Pair<String?, Set<Int>> {
-            var resolved: String? = null
-            val supported = mutableSetOf<Int>()
-            for (request in listOf(StandardRead.SUPPORTED_01_20, StandardRead.SUPPORTED_21_40, StandardRead.SUPPORTED_41_60)) {
-                val base = checkNotNull(request.pid)
-                if (base != 0 && base !in supported) break
-                val result = read(request, if (base == 0) policy.first else policy.reply)
-                if (result is ElmOutcome.NoData || result is ElmOutcome.Negative) break
-                val bytes = (result as? ElmOutcome.Positive)?.responses?.get(null) ?: throw LinkException(LinkFailure.PROTOCOL)
-                if (bytes.size != 6) throw LinkException(LinkFailure.PROTOCOL)
-                if (base == 0) resolved = protocol(automatic = false)
-                supported.addAll(SupportBitmap.parse(base, bytes).supported)
+        private suspend fun headers(enable: Boolean) {
+            val command = if (enable) SetupRead.HEADERS_ON else SetupRead.HEADERS_OFF
+            if (setup(command) != listOf("OK")) throw LinkException(LinkFailure.PROTOCOL)
+        }
+
+        private suspend fun discover(bitmap: BitmapDiscovery): String? {
+            // The first reply establishes the protocol. On CAN re-read with headers before
+            // trusting any bit, including when several ECUs answered the initial request.
+            val start = StandardRead.SUPPORTED_01_20
+            val initial = read(start, policy.first)
+            if (initial == ElmOutcome.NoData || initial is ElmOutcome.Negative) {
+                bitmap.block(0, initial)
+                return null
             }
-            return resolved to supported
+            if (initial !is ElmOutcome.Positive && initial != ElmOutcome.Ambiguous) {
+                throw LinkException(LinkFailure.PROTOCOL)
+            }
+            val resolved = protocol(automatic = false)
+            val responders =
+                when (resolved.last()) {
+                    '6', '8' -> BitmapDiscovery.standard11
+                    '7', '9' -> BitmapDiscovery.standard29
+                    else -> emptySet()
+                }
+            if (responders.isNotEmpty()) {
+                headers(true)
+                parser = ElmExchange(maxBytes = 512, headersOn = true, allowedResponders = responders)
+                bitmap.block(0, read(start))
+            } else {
+                bitmap.block(0, initial)
+            }
+            for (request in listOf(StandardRead.SUPPORTED_21_40, StandardRead.SUPPORTED_41_60)) {
+                val base = checkNotNull(request.pid)
+                if (!bitmap.accepts(base)) break
+                bitmap.block(base, read(request))
+            }
+            return resolved
         }
 
         private suspend fun identity(): IdentityEvidence {
             if (!target.compareVin) return IdentityEvidence.MANUAL
             val lines = setup(SetupRead.IDENTITY)
-            if (lines.any { it.contains("ERROR") || it.contains("STOPPED") }) throw LinkException(LinkFailure.PROTOCOL)
             val bytes = parseIdentity(lines) ?: return IdentityEvidence.UNAVAILABLE
             return try {
                 identify(target.vehicle, bytes)
@@ -183,63 +211,74 @@ internal class ElmTelemetrySource(
             bounded(policy.connect) { socket.open() }
             // Clear previous clients' custom routing headers and filters before any vehicle read.
             if (setup(SetupRead.DEFAULTS) != listOf("OK")) throw LinkException(LinkFailure.PROTOCOL)
-            if (setup(SetupRead.HEADERS_OFF) != listOf("OK")) throw LinkException(LinkFailure.PROTOCOL)
+            headers(false)
+            val firmware =
+                setup(SetupRead.FIRMWARE).singleOrNull()?.takeUnless { it.isBlank() || it == "?" }?.let {
+                    MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { byte -> "%02x".format(byte) }
+                }
             protocol(automatic = true)
-            val (protocol, supported) = discover()
+            val bitmap = BitmapDiscovery()
+            val protocol = discover(bitmap)
+            val canIdentity = target.compareVin && protocol?.last() in listOf('6', '7', '8', '9')
+            if (canIdentity) headers(false)
             val evidence = if (protocol == null && target.compareVin) IdentityEvidence.UNAVAILABLE else identity()
             if (evidence == IdentityEvidence.MISMATCH) throw LinkException(LinkFailure.WRONG_CAR)
-            val entries = policy.entries.filter { !target.electric || it.read == StandardRead.VEHICLE_SPEED }
-            val scheduler = PollScheduler(entries.filter { it.read.pid in supported })
-            val readings = mutableMapOf<Signal, Reading>()
-            entries.filter { it.read.pid !in supported }.forEach {
-                readings[checkNotNull(StandardSignals.signalOf(it.read))] = Reading.Missing(MissingReason.UNSUPPORTED)
-            }
-            val counts = mutableMapOf<Signal, Int>()
-            val first = mutableMapOf<Signal, Long>()
-            val rates = mutableMapOf<Signal, Double>()
-            val revision = UUID.randomUUID().toString()
-
-            suspend fun report(latest: Observation?) {
-                val verified = readings.filterValues { it is Reading.Measured }.keys.toSet()
-                publish(
-                    SetupFrame(CapabilitySnapshot(revision, origin, verified), protocol, evidence, readings.toMap(), rates.toMap(), latest),
-                )
-            }
-            if (scheduler.scheduledSignals().isEmpty()) report(null)
+            if (canIdentity) headers(true)
+            val entries =
+                policy.entries.filter {
+                    StandardSignals.applicable(it.read, target.electric) &&
+                        bitmap.unavailable(it.read) == null
+                }
+            val scheduler = PollScheduler(entries, policy.failureLimit)
+            val resolver = CapabilityResolver(policy, bitmap, target.electric, origin, firmware)
+            if (entries.isEmpty()) publish(resolver.frame(protocol, evidence, Tick(now()), null))
             while (scheduler.scheduledSignals().isNotEmpty()) {
                 currentCoroutineContext().ensureActive()
                 val request = scheduler.next(now() / 1000000)
                 if (request == null) {
-                    delay(policy.idle)
+                    delay(scheduler.waitMillis(now() / 1000000, policy.idle))
                     continue
                 }
-                val signal = checkNotNull(StandardSignals.signalOf(request))
+                val signal = checkNotNull(request.signal)
                 val sent = Tick(now())
-                val outcome = read(request)
+                val outcome =
+                    try {
+                        read(request)
+                    } catch (failure: LinkException) {
+                        if (failure.reason != LinkFailure.TIMEOUT) throw failure
+                        ElmOutcome.Timeout
+                    }
                 val received = Tick(now())
+                if (outcome is ElmOutcome.Negative && outcome.responder !in bitmap.responders(request)) {
+                    throw LinkException(LinkFailure.PROTOCOL)
+                }
                 val reading =
                     when (outcome) {
-                        is ElmOutcome.Positive -> StandardSignals.decode(request, outcome.responses.getValue(null))
-                        ElmOutcome.NoData, is ElmOutcome.Negative -> Reading.Missing(MissingReason.UNSUPPORTED)
+                        is ElmOutcome.Positive -> {
+                            if (outcome.responses.keys != bitmap.responders(request)) throw LinkException(LinkFailure.PROTOCOL)
+                            StandardSignals.decode(request, outcome.responses.values.single())
+                        }
+                        ElmOutcome.NoData -> Reading.Missing(MissingReason.TEMPORARY)
+                        is ElmOutcome.Negative ->
+                            Reading.Missing(
+                                if (outcome.code in setOf(0x11, 0x12, 0x31)) MissingReason.UNSUPPORTED else MissingReason.TEMPORARY,
+                            )
+                        ElmOutcome.Timeout -> Reading.Missing(MissingReason.TIMEOUT)
                         else -> Reading.Missing(MissingReason.INVALID)
                     }
                 val status =
-                    when {
-                        reading is Reading.Measured -> PollOutcome.Sample
-                        reading == Reading.Missing(MissingReason.UNSUPPORTED) -> PollOutcome.Unsupported
+                    when ((reading as? Reading.Missing)?.reason) {
+                        null -> PollOutcome.Sample
+                        MissingReason.UNSUPPORTED -> PollOutcome.Unsupported
+                        MissingReason.TEMPORARY -> PollOutcome.Temporary
+                        MissingReason.TIMEOUT -> PollOutcome.Timeout
                         else -> PollOutcome.Invalid
                     }
                 scheduler.complete(request, status, received.nanos / 1000000)
-                readings[signal] = reading
-                if (reading is Reading.Measured) {
-                    val elapsed = received.nanos - first.getOrPut(signal) { received.nanos }
-                    val prior = counts[signal] ?: 0
-                    counts[signal] = prior + 1
-                    if (elapsed > 0) rates[signal] = prior * 1e9 / elapsed
-                } else {
-                    rates.remove(signal)
-                }
-                report(Observation("obd", Telemetry.Sample(received, signal, origin, reading), sent))
+                val latest = Observation("obd", Telemetry.Sample(received, signal, origin, reading), sent, bitmap.alias(request))
+                publish(resolver.frame(protocol, evidence, received, latest))
+                // No prompt means framing is lost. Never retry on a stale socket.
+                if (outcome == ElmOutcome.Timeout) throw LinkException(LinkFailure.TIMEOUT)
                 if (synthetic && socket is ReplaySocket && socket.finished) return
             }
         }

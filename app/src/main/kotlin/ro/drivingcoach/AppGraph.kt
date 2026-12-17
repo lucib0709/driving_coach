@@ -15,6 +15,7 @@ import ro.drivingcoach.data.obd.SessionArbiter
 import ro.drivingcoach.data.storage.CheckpointWriter
 import ro.drivingcoach.data.storage.CoachDatabase
 import ro.drivingcoach.data.storage.RecoveryReader
+import ro.drivingcoach.data.storage.RoomCapabilityHistory
 import ro.drivingcoach.data.storage.RoomGarageRepository
 import ro.drivingcoach.data.storage.StoragePolicy
 import ro.drivingcoach.data.vehiclecatalog.BundledCatalog
@@ -37,7 +38,16 @@ class AppGraph(
     private val repository = RoomGarageRepository(database)
     private val sources = ConnectionSources(context, arbiter)
     val garageService = GarageService(repository, catalog)
-    val connection = ConnectVehicle(repository, catalog, repository, sources.directory, sources.source(false), sources.source(true))
+    val connection =
+        ConnectVehicle(
+            repository,
+            catalog,
+            repository,
+            sources.directory,
+            sources.source(false),
+            sources.source(true),
+            RoomCapabilityHistory(database),
+        )
 
     private val policy by lazy {
         context.assets

@@ -52,13 +52,33 @@ def profiles(folder=Path("vehicle-profiles")):
     print(f"Validated {len(ids)} local profiles")
 
 
-def connection():
+def connection(polling=None):
     schema(Path("config/connection.schema.json")).validate(read_json(Path("config/connection-v1.json").read_text()))
-    plan = read_json(Path("config/polling-v1.json").read_text())
-    signals = {"010D": "SPEED", "010C": "RPM", "0104": "LOAD", "0105": "COOLANT"}
-    require(plan["version"] == "0.1.0" and len(plan["signals"]) == len(signals), "Polling inventory")
+    plan = read_json(polling if polling is not None else Path("config/polling-v1.json").read_text())
+    signals = {
+        "010D": "SPEED",
+        "0149": "PEDAL_D",
+        "014A": "PEDAL_E",
+        "014B": "PEDAL_F",
+        "010C": "RPM",
+        "0104": "LOAD",
+        "0111": "THROTTLE",
+        "0110": "MAF",
+        "010B": "MAP",
+        "015E": "FUEL_RATE",
+        "0105": "COOLANT",
+        "010F": "INTAKE_TEMP",
+        "0142": "ECU_VOLTAGE",
+        "015C": "OIL_TEMP",
+        "0106": "SHORT_TRIM_B1",
+        "0107": "LONG_TRIM_B1",
+        "012F": "FUEL_LEVEL",
+    }
+    for key, lower, upper in (("failureLimit", 1, 5), ("rateWindow", 2, 32), ("staleIntervals", 1, 4)):
+        require(type(plan[key]) is int and lower <= plan[key] <= upper, "Invalid polling budget")
+    require(plan["version"] == "0.2.0" and len(plan["signals"]) == len(signals), "Polling inventory")
     for row in plan["signals"]:
-        require(signals.pop(row["pid"], None) == row["signal"], "Unknown or duplicate signal")
+        require(row["pid"] in signals and signals.pop(row["pid"]) == row["signal"], "Unknown or duplicate signal")
         require(type(row["intervalMillis"]) is int and 250 <= row["intervalMillis"] <= 60000, "Polling interval")
         require(type(row["priority"]) is int and 1 <= row["priority"] <= 100, "Polling priority")
     fixture = read_json(Path("config/synthetic-connection-v1.json").read_text())

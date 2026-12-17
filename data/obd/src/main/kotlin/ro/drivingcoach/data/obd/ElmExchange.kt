@@ -27,6 +27,8 @@ sealed interface ElmOutcome {
         override fun toString(): String = "Positive(responders=${responses.size})"
     }
 
+    data object Ambiguous : ElmOutcome
+
     data object NoData : ElmOutcome
 
     data object Stopped : ElmOutcome
@@ -37,6 +39,7 @@ sealed interface ElmOutcome {
 
     data class Negative(
         val code: Int,
+        val responder: String? = null,
     ) : ElmOutcome
 
     data class Malformed(
@@ -151,23 +154,25 @@ internal object ElmParser {
             if (!hex.matches(compact)) return ElmOutcome.Malformed("non-hex reply")
             val (responder, payload) =
                 if (headersOn) {
-                    // A CAN header is three hex digits and need not be byte aligned. The body after it must be whole bytes.
-                    if (compact.length < 3 + 2 || (compact.length - 3) % 2 != 0) return ElmOutcome.Malformed("reply shorter than header")
-                    val header = compact.substring(0, 3)
+                    val width = if (compact.length % 2 == 0) 8 else 3
+                    if (compact.length < width + 2) return ElmOutcome.Malformed("reply shorter than header")
+                    val header = compact.substring(0, width)
                     if (header !in allowedResponders) return ElmOutcome.Malformed("unexpected responder")
                     val body =
                         compact
-                            .substring(3)
+                            .substring(width)
                             .chunked(2)
                             .map { it.toInt(16).toByte() }
                             .toByteArray()
                     val pci = body[0].toInt() and 0xFF
                     val length = body.size - 1
-                    if (pci shr 4 != 0 || pci != length || length == 0) return ElmOutcome.Malformed("unsupported or inconsistent frame")
-                    header to body.copyOfRange(1, body.size)
+                    if (pci !in 1..7 || (length != pci && length != 7)) {
+                        return ElmOutcome.Malformed("unsupported or inconsistent frame")
+                    }
+                    header to body.copyOfRange(1, pci + 1)
                 } else {
                     if (compact.length % 2 != 0 || compact.isEmpty()) return ElmOutcome.Malformed("odd-length reply")
-                    if (payloadLines.size != 1) return ElmOutcome.Malformed("ambiguous replies without headers")
+                    if (payloadLines.size != 1) return ElmOutcome.Ambiguous
                     null to compact.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
                 }
             if (responder in responses) return ElmOutcome.Malformed("duplicate frame from one responder")
@@ -175,12 +180,13 @@ internal object ElmParser {
         }
         val negative = responses.values.firstOrNull { it.isNotEmpty() && (it[0].toInt() and 0xFF) == 0x7F }
         if (negative != null) {
+            if (responses.size != 1) return ElmOutcome.Malformed("mixed responders")
             if (negative.size != 3 ||
                 (negative[1].toInt() and 0xFF) != request.service
             ) {
                 return ElmOutcome.Malformed("invalid negative response")
             }
-            return ElmOutcome.Negative(negative[2].toInt() and 0xFF)
+            return ElmOutcome.Negative(negative[2].toInt() and 0xFF, responses.keys.single())
         }
         val expectedService = (request.service + 0x40).toByte()
         for (payload in responses.values) {

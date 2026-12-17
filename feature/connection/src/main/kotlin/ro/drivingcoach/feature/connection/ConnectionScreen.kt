@@ -1,5 +1,6 @@
 package ro.drivingcoach.feature.connection
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.ConnectionState
@@ -37,6 +39,7 @@ import ro.drivingcoach.core.domain.PairedAdapter
 import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.Signal
+import ro.drivingcoach.core.domain.Tick
 
 @Composable
 fun ConnectionScreen(
@@ -154,8 +157,20 @@ private fun Report(
     frame: SetupFrame,
     ended: Boolean,
 ) {
-    val ready =
-        !ended && frame.protocol != null && Signal.SPEED in frame.snapshot.verified && frame.readings.values.none { it is Reading.Missing }
+    var at by remember(frame) { mutableStateOf(Tick(SystemClock.elapsedRealtimeNanos())) }
+    LaunchedEffect(frame, ended) {
+        if (ended) return@LaunchedEffect
+        val deadlines =
+            frame.snapshot.evidence.values.mapNotNull { item ->
+                item.lastValid?.nanos?.plus(item.freshnessNanos)
+            }
+        for (deadline in deadlines.distinct().sorted()) {
+            val remaining = deadline - SystemClock.elapsedRealtimeNanos()
+            if (remaining >= 0) delay(remaining / 1000000 + 1)
+            at = Tick(SystemClock.elapsedRealtimeNanos())
+        }
+    }
+    val ready = !ended && frame.protocol != null && frame.snapshot.permits(setOf(Signal.SPEED), at)
     Text(stringResource(if (ready) R.string.ready else R.string.limited), style = MaterialTheme.typography.titleLarge)
     Text(
         stringResource(
@@ -169,31 +184,46 @@ private fun Report(
         ),
     )
     Text(stringResource(R.string.protocol, frame.protocol ?: "—"))
-    for ((signal, reading) in frame.readings) {
+    frame.snapshot.throughputHz?.let { Text(stringResource(R.string.throughput, it)) }
+    for ((signal, reported) in frame.readings) {
+        val evidence = frame.snapshot.evidence[signal]
+        val expired = !ended && evidence?.lastValid?.let { at.nanos - it.nanos > evidence.freshnessNanos } == true
+        val reading = if (reported is Reading.Measured && expired) Reading.Missing(MissingReason.STALE) else reported
         val label =
             when (signal) {
                 Signal.SPEED -> R.string.speed
                 Signal.RPM -> R.string.rpm
                 Signal.COOLANT -> R.string.coolant
                 Signal.LOAD -> R.string.load
+                Signal.PEDAL_D -> R.string.pedal_d
+                Signal.PEDAL_E -> R.string.pedal_e
+                Signal.PEDAL_F -> R.string.pedal_f
+                Signal.THROTTLE -> R.string.throttle
+                Signal.MAF -> R.string.maf
+                Signal.MAP -> R.string.map
+                Signal.FUEL_RATE -> R.string.fuel_rate
+                Signal.INTAKE_TEMP -> R.string.intake_temp
+                Signal.ECU_VOLTAGE -> R.string.ecu_voltage
+                Signal.OIL_TEMP -> R.string.oil_temp
+                Signal.SHORT_TRIM_B1 -> R.string.short_trim_b1
+                Signal.LONG_TRIM_B1 -> R.string.long_trim_b1
+                Signal.FUEL_LEVEL -> R.string.fuel_level
                 Signal.LONGITUDINAL_ACCELERATION -> continue
             }
         val value =
             when (reading) {
                 is Reading.Measured -> stringResource(R.string.value, reading.value, signal.unit)
-                is Reading.Missing ->
-                    stringResource(
-                        if (reading.reason ==
-                            MissingReason.UNSUPPORTED
-                        ) {
-                            R.string.unsupported
-                        } else {
-                            R.string.invalid
-                        },
-                    )
+                is Reading.Missing -> stringResource(reasonLabel(reading.reason))
             }
-        val rate = frame.ratesHz[signal]?.let { stringResource(R.string.hz, it) } ?: "—"
-        Text("${stringResource(label)}   $value   ·   $rate")
+        val rate = frame.ratesHz[signal]?.takeUnless { expired }?.let { stringResource(R.string.hz, it) } ?: "—"
+        Column {
+            Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
+            Text("$value   ·   $rate")
+            evidence?.latencyNanos?.let { Text(stringResource(R.string.latency, it / 1000000), style = MaterialTheme.typography.bodySmall) }
+            if (reading is Reading.Measured && evidence?.usable(at) != true) {
+                Text(stringResource(R.string.low_rate), style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
     Text(stringResource(R.string.preview))
 }
@@ -211,4 +241,16 @@ private fun message(reason: LinkFailure) =
         LinkFailure.WRONG_CAR -> R.string.wrong
         LinkFailure.SELECTION -> R.string.selection
         LinkFailure.PROTOCOL -> R.string.bad_protocol
+    }
+
+private fun reasonLabel(reason: MissingReason) =
+    when (reason) {
+        MissingReason.UNSUPPORTED -> R.string.unsupported
+        MissingReason.INVALID -> R.string.invalid
+        MissingReason.STALE -> R.string.stale
+        MissingReason.TIMEOUT -> R.string.timeout
+        MissingReason.TEMPORARY -> R.string.temporary
+        MissingReason.NOT_APPLICABLE -> R.string.not_applicable
+        MissingReason.UNKNOWN -> R.string.pending
+        MissingReason.AMBIGUOUS -> R.string.ambiguous
     }

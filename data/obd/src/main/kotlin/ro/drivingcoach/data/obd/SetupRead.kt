@@ -6,6 +6,8 @@ internal enum class SetupRead(
     val command: String,
 ) {
     DEFAULTS("ATD"),
+    FIRMWARE("ATI"),
+    HEADERS_ON("ATH1"),
     HEADERS_OFF("ATH0"),
     PROTOCOL("ATDPN"),
     IDENTITY("0902"),

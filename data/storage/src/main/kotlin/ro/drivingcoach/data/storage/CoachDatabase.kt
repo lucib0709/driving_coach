@@ -19,13 +19,17 @@ import androidx.room.RoomDatabase
         ChunkEntity::class,
         GapEntity::class,
         EventEntity::class,
+        CapabilityEntity::class,
+        CapabilitySignalEntity::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
 abstract class CoachDatabase : RoomDatabase() {
     abstract fun garage(): GarageDao
+
+    abstract fun capabilities(): CapabilityDao
 
     abstract fun trips(): TripDao
 

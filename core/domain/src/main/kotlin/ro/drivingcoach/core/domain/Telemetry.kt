@@ -30,12 +30,25 @@ enum class Signal(
     RPM("rpm"),
     LOAD("%"),
     COOLANT("°C"),
+    PEDAL_D("%"),
+    PEDAL_E("%"),
+    PEDAL_F("%"),
+    THROTTLE("%"),
+    MAF("g/s"),
+    MAP("kPa"),
+    FUEL_RATE("L/h"),
+    INTAKE_TEMP("°C"),
+    ECU_VOLTAGE("V"),
+    OIL_TEMP("°C"),
+    SHORT_TRIM_B1("%"),
+    LONG_TRIM_B1("%"),
+    FUEL_LEVEL("%"),
     LONGITUDINAL_ACCELERATION("m/s²"),
 }
 
 enum class Origin { STANDARD_OBD, PHONE, SYNTHETIC }
 
-enum class MissingReason { UNSUPPORTED, TIMEOUT, INVALID, STALE, UNKNOWN }
+enum class MissingReason { UNSUPPORTED, TIMEOUT, INVALID, STALE, UNKNOWN, TEMPORARY, AMBIGUOUS, NOT_APPLICABLE }
 
 sealed interface Reading {
     data class Measured(

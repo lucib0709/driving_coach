@@ -5,45 +5,51 @@ import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.core.domain.StandardRead
 
-// Decoders for the standard Mode 01 signals only. Formulas and ranges follow SAE J1979 as published in the signed profile notes.
+// Legacy Mode 01 only. Conversion evidence and scope are recorded in D16.
 object StandardSignals {
-    fun signalOf(read: StandardRead): Signal? =
-        when (read) {
-            StandardRead.VEHICLE_SPEED -> Signal.SPEED
-            StandardRead.ENGINE_RPM -> Signal.RPM
-            StandardRead.ENGINE_LOAD -> Signal.LOAD
-            StandardRead.COOLANT_TEMPERATURE -> Signal.COOLANT
-            else -> null
-        }
+    const val VERSION = "mode01-v2"
 
-    // Payload is the reply with the service byte and PID echo still attached: 41 pid data...
+    fun signalOf(read: StandardRead): Signal? = read.signal
+
+    fun applicable(
+        read: StandardRead,
+        electric: Boolean,
+    ): Boolean =
+        read.signal != null &&
+            (!electric || read.signal in setOf(Signal.SPEED, Signal.ECU_VOLTAGE, Signal.PEDAL_D, Signal.PEDAL_E, Signal.PEDAL_F))
+
     fun decode(
         read: StandardRead,
         payload: ByteArray,
     ): Reading {
-        val pid = read.pid ?: return Reading.Missing(MissingReason.UNSUPPORTED)
-        if (payload.size < 3 || payload[0] != 0x41.toByte() || (payload[1].toInt() and 0xFF) != pid) {
-            return Reading.Missing(MissingReason.INVALID)
+        val signal = read.signal ?: return Reading.Missing(MissingReason.UNSUPPORTED)
+        val invalid = Reading.Missing(MissingReason.INVALID)
+        val width =
+            when (signal) {
+                Signal.RPM, Signal.MAF, Signal.ECU_VOLTAGE, Signal.FUEL_RATE -> 2
+                else -> 1
+            }
+        if (payload.size != width + 2 || payload[0] != 0x41.toByte() || payload[1].toInt() != read.pid) return invalid
+        val a = payload[2].toInt() and 255
+        val raw = if (width == 2) a * 256 + (payload[3].toInt() and 255) else a
+
+        fun bounded(
+            value: Double,
+            low: Double,
+            high: Double,
+        ) = if (value in low..high) Reading.Measured(value) else invalid
+        return when (signal) {
+            Signal.SPEED, Signal.MAP -> bounded(raw.toDouble(), 0.0, 255.0)
+            Signal.LOAD, Signal.THROTTLE, Signal.FUEL_LEVEL, Signal.PEDAL_D, Signal.PEDAL_E, Signal.PEDAL_F ->
+                bounded(raw * 100.0 / 255, 0.0, 100.0)
+            Signal.COOLANT, Signal.OIL_TEMP, Signal.INTAKE_TEMP -> bounded(raw - 40.0, -40.0, 215.0)
+            Signal.SHORT_TRIM_B1, Signal.LONG_TRIM_B1 -> bounded((raw - 128) * 100.0 / 128, -100.0, 99.21875)
+            Signal.RPM -> bounded(raw / 4.0, 0.0, 16383.75)
+            Signal.MAF -> bounded(raw / 100.0, 0.0, 655.35)
+            Signal.ECU_VOLTAGE -> bounded(raw / 1000.0, 0.0, 65.535)
+            Signal.FUEL_RATE -> bounded(raw / 20.0, 0.0, 3276.75)
+            Signal.LONGITUDINAL_ACCELERATION -> invalid
         }
-        val a = payload[2].toInt() and 0xFF
-        val b = (payload.getOrNull(3)?.toInt() ?: 0) and 0xFF
-        val value: Double =
-            when (read) {
-                StandardRead.ENGINE_LOAD -> if (payload.size == 3) a * 100.0 / 255.0 else return Reading.Missing(MissingReason.INVALID)
-                StandardRead.COOLANT_TEMPERATURE -> if (payload.size == 3) a - 40.0 else return Reading.Missing(MissingReason.INVALID)
-                StandardRead.ENGINE_RPM -> if (payload.size == 4) ((a * 256) + b) / 4.0 else return Reading.Missing(MissingReason.INVALID)
-                StandardRead.VEHICLE_SPEED -> if (payload.size == 3) a.toDouble() else return Reading.Missing(MissingReason.INVALID)
-                else -> return Reading.Missing(MissingReason.UNSUPPORTED)
-            }
-        val inRange =
-            when (read) {
-                StandardRead.ENGINE_LOAD -> value in 0.0..100.0
-                StandardRead.COOLANT_TEMPERATURE -> value in -40.0..215.0
-                StandardRead.ENGINE_RPM -> value in 0.0..16_383.75
-                StandardRead.VEHICLE_SPEED -> value in 0.0..255.0
-                else -> false
-            }
-        return if (inRange) Reading.Measured(value) else Reading.Missing(MissingReason.INVALID)
     }
 }
 

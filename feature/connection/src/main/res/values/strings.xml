@@ -37,4 +37,25 @@
     <string name="selection">Selection changed. Return to the garage and confirm the vehicle again.</string>
     <string name="bad_protocol">Unsupported or ambiguous response. Check that the adapter supports Classic SPP and standard OBD-II.</string>
     <string name="ended">Check ended. No signals remain available for polling. The adapter was disconnected.</string>
+    <string name="pedal_d">Accelerator pedal D</string>
+    <string name="pedal_e">Accelerator pedal E</string>
+    <string name="pedal_f">Accelerator pedal F</string>
+    <string name="throttle">Throttle position</string>
+    <string name="maf">Mass air flow</string>
+    <string name="map">Manifold absolute pressure</string>
+    <string name="fuel_rate">Engine fuel rate</string>
+    <string name="intake_temp">Intake air temperature</string>
+    <string name="ecu_voltage">Control module voltage</string>
+    <string name="oil_temp">Engine oil temperature</string>
+    <string name="short_trim_b1">Short fuel trim · bank 1</string>
+    <string name="long_trim_b1">Long fuel trim · bank 1</string>
+    <string name="fuel_level">Fuel level</string>
+    <string name="throughput">Observed throughput · %1$.2f replies/s</string>
+    <string name="latency">Response time · %1$d ms</string>
+    <string name="low_rate">Sampling rate insufficient or still being measured</string>
+    <string name="stale">Reading expired</string>
+    <string name="temporary">Temporarily unavailable</string>
+    <string name="not_applicable">Not applicable to this powertrain</string>
+    <string name="pending">Awaiting a valid reading</string>
+    <string name="ambiguous">Multiple responding modules</string>
 </resources>

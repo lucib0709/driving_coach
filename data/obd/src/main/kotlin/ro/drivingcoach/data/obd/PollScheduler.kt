@@ -19,8 +19,10 @@ data class PollEntry(
 sealed interface PollOutcome {
     data object Sample : PollOutcome
 
-    // NO DATA or a negative response: the signal is not offered by this vehicle. It leaves rotation without penalty.
+    // Only definitive non-support leaves rotation immediately.
     data object Unsupported : PollOutcome
+
+    data object Temporary : PollOutcome
 
     data object Timeout : PollOutcome
 
@@ -54,6 +56,8 @@ class PollScheduler(
     private val nextDue = mutableMapOf<StandardRead, Long>()
     private val consecutiveFailures = mutableMapOf<StandardRead, Int>()
     private val states = mutableMapOf<StandardRead, SignalState>().apply { entries.forEach { put(it.read, SignalState.Scheduled) } }
+    private var started = 0L
+    private var costMillis = 0L
     private var halted = false
     private var inFlight: StandardRead? = null
 
@@ -64,13 +68,23 @@ class PollScheduler(
     // Returns the single due read with the highest priority, or null when nothing is due.
     fun next(nowMillis: Long): StandardRead? {
         if (halted || inFlight != null) return null
+        val active = entries.filter { states[it.read] == SignalState.Scheduled }
         val due =
-            entries
-                .firstOrNull { entry ->
-                    states[entry.read] == SignalState.Scheduled && nowMillis >= (nextDue[entry.read] ?: 0L)
-                }?.read
-        inFlight = due
-        return due
+            active
+                .filter { nowMillis >= (nextDue[it.read] ?: 0L) }
+                .minWithOrNull(compareBy<PollEntry>({ it.priority }, { nextDue[it.read] ?: 0L })) ?: return null
+        // Reserve headroom for higher-priority reads as latency increases. Never overlap or
+        // catch up with a burst. On very slow links leave room for other signals between reads.
+        if (active.any {
+                val remaining = (nextDue[it.read] ?: 0L) - nowMillis
+                it.priority < due.priority && costMillis * 2 < it.intervalMillis && remaining in 1 until costMillis
+            }
+        ) {
+            return null
+        }
+        started = nowMillis
+        inFlight = due.read
+        return due.read
     }
 
     fun complete(
@@ -81,17 +95,29 @@ class PollScheduler(
         check(inFlight == read) { "completion for a request that is not in flight" }
         inFlight = null
         val entry = entries.first { it.read == read }
+        val cost = (nowMillis - started).coerceAtLeast(0)
+        costMillis = if (costMillis == 0L) cost else (costMillis * 3 + cost) / 4
         when (outcome) {
             PollOutcome.Sample -> {
                 consecutiveFailures[read] = 0
-                nextDue[read] = nowMillis + entry.intervalMillis
+                nextDue[read] =
+                    if (costMillis * 2 >= entry.intervalMillis) {
+                        nowMillis + entry.intervalMillis
+                    } else {
+                        started + entry.intervalMillis
+                    }
             }
             PollOutcome.Unsupported -> states[read] = SignalState.Unsupported
-            PollOutcome.Timeout, PollOutcome.Invalid -> {
+            PollOutcome.Timeout, PollOutcome.Invalid, PollOutcome.Temporary -> {
                 val failures = (consecutiveFailures[read] ?: 0) + 1
                 consecutiveFailures[read] = failures
                 if (failures >= failureLimit) {
-                    val reason = if (outcome == PollOutcome.Timeout) MissingReason.TIMEOUT else MissingReason.INVALID
+                    val reason =
+                        when (outcome) {
+                            PollOutcome.Timeout -> MissingReason.TIMEOUT
+                            PollOutcome.Temporary -> MissingReason.TEMPORARY
+                            else -> MissingReason.INVALID
+                        }
                     states[read] = SignalState.Unavailable(reason)
                 } else {
                     nextDue[read] = nowMillis + entry.intervalMillis * (1L shl (failures - 1))
@@ -100,6 +126,19 @@ class PollScheduler(
             PollOutcome.BusAnomaly -> halted = true
         }
     }
+
+    fun waitMillis(
+        nowMillis: Long,
+        ceiling: Long,
+    ): Long =
+        entries
+            .asSequence()
+            .filter { states[it.read] == SignalState.Scheduled }
+            .mapNotNull { nextDue[it.read] }
+            .map { it - nowMillis }
+            .filter { it > 0 }
+            .minOrNull()
+            ?.coerceAtMost(ceiling) ?: ceiling
 
     fun scheduledSignals(): Set<Signal> =
         entries.filter { states[it.read] == SignalState.Scheduled }.mapNotNull { StandardSignals.signalOf(it.read) }.toSet()

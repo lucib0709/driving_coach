@@ -37,4 +37,25 @@
     <string name="selection">Selecția s-a schimbat. Revino la garaj și confirmă din nou mașina.</string>
     <string name="bad_protocol">Răspuns ambiguu sau incompatibil. Verifică dacă adaptorul acceptă Classic SPP și OBD-II standard.</string>
     <string name="ended">Verificarea s-a încheiat. Nu mai există semnale disponibile. Adaptorul a fost deconectat.</string>
+    <string name="pedal_d">Pedală accelerație D</string>
+    <string name="pedal_e">Pedală accelerație E</string>
+    <string name="pedal_f">Pedală accelerație F</string>
+    <string name="throttle">Poziție clapetă accelerație</string>
+    <string name="maf">Debit masic de aer</string>
+    <string name="map">Presiune absolută în galerie</string>
+    <string name="fuel_rate">Debit de combustibil</string>
+    <string name="intake_temp">Temperatură aer admisie</string>
+    <string name="ecu_voltage">Tensiune modul de control</string>
+    <string name="oil_temp">Temperatură ulei motor</string>
+    <string name="short_trim_b1">Corecție scurtă · banc 1</string>
+    <string name="long_trim_b1">Corecție lungă · banc 1</string>
+    <string name="fuel_level">Nivel combustibil</string>
+    <string name="throughput">Debit măsurat · %1$.2f răspunsuri/s</string>
+    <string name="latency">Timp de răspuns · %1$d ms</string>
+    <string name="low_rate">Frecvență insuficientă sau în curs de măsurare</string>
+    <string name="stale">Valoare expirată</string>
+    <string name="temporary">Indisponibil temporar</string>
+    <string name="not_applicable">Nu se aplică acestui tip de propulsie</string>
+    <string name="pending">Se așteaptă o valoare validă</string>
+    <string name="ambiguous">Mai multe module au răspuns</string>
 </resources>
