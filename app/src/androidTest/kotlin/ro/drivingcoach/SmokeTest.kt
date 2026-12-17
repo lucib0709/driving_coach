@@ -16,14 +16,8 @@ class SmokeTest {
     @Test
     fun catalogAndNavigationSurviveRecreation() {
         compose.onNodeWithTag("start").performScrollTo().performClick()
-        compose.waitUntil(10000) {
-            compose
-                .onAllNodes(
-                    androidx.compose.ui.test
-                        .hasTestTag("audi-a4-b9-2017-20-tdi"),
-                ).fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        // Owned vehicles sit above the catalog in the same list, so scroll to the seed rather than assume it is composed.
+        compose.onNodeWithTag("catalog").performScrollToKey("audi-a4-b9-2017-20-tdi")
         compose.onNodeWithTag("catalog").performScrollToKey("generic-obd2")
         compose.onNodeWithTag("generic-obd2").performClick()
         compose.onNodeWithTag("HISTORY").performClick()

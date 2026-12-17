@@ -1,6 +1,5 @@
 package ro.drivingcoach
 
-import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,22 +25,30 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 
 // Each test starts with an empty garage database. Synthetic data only; no VIN, address or adapter identity is used.
 class GarageUiTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val compose = createAndroidComposeRule<MainActivity>()
 
-    companion object {
-        @JvmStatic
-        @BeforeClass
-        fun clearDatabase() {
-            val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-            context.deleteDatabase("coach.db")
-        }
-    }
+    // Runs before the activity launches, so every test starts from an empty garage.
+    @get:Rule
+    val chain: RuleChain =
+        RuleChain
+            .outerRule(
+                TestRule { base, _ ->
+                    object : Statement() {
+                        override fun evaluate() {
+                            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase("coach.db")
+                            base.evaluate()
+                        }
+                    }
+                },
+            ).around(compose)
 
     @Before
     fun openGarage() {
