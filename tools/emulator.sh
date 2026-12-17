@@ -61,6 +61,8 @@ while true; do
     fi
     if (( SECONDS >= deadline )); then
         echo "No offline confirmation from ConnectivityService: $network"
+        # Diagnostic only: which interface still carries the default network, and its transport.
+        adb shell dumpsys connectivity | grep -Ei 'NetworkAgentInfo|netId|transports|ACTIVE' | head -40 || true
         exit 1
     fi
     sleep 2

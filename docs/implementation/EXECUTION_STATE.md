@@ -330,3 +330,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - `checks` passed. Both emulators passed: API 36 and API 26 completed all instrumented tests, and the API 26 offline gate held. This is the first run where both emulators pass on the current code.
 - `build` failed in the online package step: `could not resolve plugin artifact com.google.devtools.ksp...`. The same transient plugin-marker failure seen in the `checks` job earlier. The build step had no retry.
 - Fix: the online build retries up to three times with a 20 s pause. The offline rebuild and audit are unchanged. Workflow YAML validated locally; hosted result pending.
+
+## B39 · 002.3 hosted rerun of 49965006272 · 2026-12-17
+
+- The rerun of the API 26 job failed at the offline gate again, within about two minutes. The gate now fails consistently on this image, not intermittently. The airplane-mode broadcast is denied, `svc wifi` is unavailable, and the default network (101) stays up.
+- API 36 passed all tests on the current code. `build` and `verify-download` remain skipped because they depend on both emulator jobs.
+- The gate now prints the network interfaces on failure, so the next run shows what network 101 is. This is a decision point: the offline proof for API 26 needs either a different way to disable the radios on that image or an explicit owner decision on how to handle it.
