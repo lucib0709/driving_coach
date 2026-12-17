@@ -25,7 +25,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 003.1 | NOT_STARTED | none | — |
 | 003.2 | NOT_STARTED | none | — |
 | 003.3 | NOT_STARTED | H2 | — |
-| 003.4 | IN_PROGRESS | H1 H2 | B50 |
+| 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
 | 004.1 | NOT_STARTED | H2 H3 | — |
 | 004.2 | NOT_STARTED | H3 | — |
 | 004.3 | NOT_STARTED | H3 H7 | — |
@@ -407,3 +407,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Supplemental checks include `python3 -m unittest discover -s tools` (14 tests), `python3 tools/assets.py analytics`, `./gradlew --offline --dependency-verification strict :data:obd:test :data:obd:lint :app:compileDebugAndroidTestKotlin architectureCheck` across targeted runs. Addressed lint findings with explicit SecurityException handling and the Bluetooth permission declarations in the adapter manifest. No Internet, scan or location access added.
 - Gate on the hosted Android push workflow. H1/H2 physical checks are pending per TEST_MATRIX. No live adapter, VIN, vehicle, background capture, full 003.3 signal inventory or field verification claimed. Follow up on 003.3 registry and durable capability evidence, then verify the 005.2 recording lease transition before 005.3. Never treat a temporary setup connection as a recording lease.
 - The first broad pass exposed a test formatting issue and a real cancellation race. Socket EOF after forced close could replace cancellation. The worker now checks cancellation before propagating a transport error. Added protocol preflight after restoring adapter defaults, rejecting custom and J1939 modes before discovery. Reran `./gradlew --offline --dependency-verification strict ktlintFormat ktlintCheck :data:obd:test :app:compileDebugAndroidTestKotlin` successfully. All eight new host tests passed in debug and release.
+
+## B51 · 003.4 hosted software gate · 2026-12-17
+
+- [Android run 50029264459](https://github.com/lucib0709/driving_coach/actions/runs/50029264459) passed on attempt 1 for `11f73bb59097acb3ba4227ba0d8a8e1cd43ec499` on implementation/android-foundation. All five jobs passed. The same hosted commands as B49 ran 14 Python checks, Gradle architecture, Kotlin style, configuration validation, unit and replay tests, debug and release lint, and 25 connected tests each on API 26 and 36. API 26 still has no offline proof under B41. API 36 passed the offline gate.
+- Hosted online and offline assembly succeeded. Both APK audits passed with 18 packaged JSON files. The [debug 0.1.0 ZIP](https://github.com/lucib0709/driving_coach/actions/runs/50029264459/artifacts/17105081639) passed download, installation and launch on clean API 36. Ephemeral debug signature only. No signing setup or publication. The agent also passed the full local offline Gradle checks, instrumentation compilation, assembly and audits.
+- 003.4 is SOFTWARE_READY for the current standard signal set. No calibrated recorder or automatic handoff yet. H1/H2 remain mandatory and unverified. Next resolve the remaining 003.3 inventory, capability persistence and responder limitations before integrating the live 005.2/005.3 owner. Use D15 and the 003.4 protocol in TEST_MATRIX.
