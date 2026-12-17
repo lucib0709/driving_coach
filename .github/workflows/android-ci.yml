@@ -68,7 +68,13 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Package, rebuild offline and audit
         run: |
-          ./gradlew clean :app:assembleDebug :app:assembleRelease
+          # Plugin markers occasionally fail to resolve on hosted runners. Retry the online build a bounded number of times.
+          for attempt in 1 2 3; do
+            ./gradlew clean :app:assembleDebug :app:assembleRelease && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Online build attempt $attempt failed; retrying"
+            sleep 20
+          done
           ./gradlew --offline clean :app:assembleDebug :app:assembleRelease verifyOfflineApk verifyBundledAssets
           git diff --exit-code
           bash tools/package.sh

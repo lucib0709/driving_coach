@@ -324,3 +324,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - API 36 passed all 17 instrumented tests on the current code (after the 30 s wait change).
 - API 26 failed the offline gate (`Active default network: 101`) before tests ran. Rerun of that job requested; this is the same intermittent gate flake, not a test failure.
+
+## B38 · 002.3 hosted run 49962747627 · 2026-12-17
+
+- `checks` passed. Both emulators passed: API 36 and API 26 completed all instrumented tests, and the API 26 offline gate held. This is the first run where both emulators pass on the current code.
+- `build` failed in the online package step: `could not resolve plugin artifact com.google.devtools.ksp...`. The same transient plugin-marker failure seen in the `checks` job earlier. The build step had no retry.
+- Fix: the online build retries up to three times with a 20 s pause. The offline rebuild and audit are unchanged. Workflow YAML validated locally; hosted result pending.
