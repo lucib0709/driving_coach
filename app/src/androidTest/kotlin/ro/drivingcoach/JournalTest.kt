@@ -76,7 +76,7 @@ class JournalTest : SessionClock {
                     val indices = table.optJSONArray("indices") ?: continue
                     for (i in 0 until indices.length()) create(indices.getJSONObject(i))
                 }
-                sql.execSQL("INSERT INTO local_driver VALUES ('synthetic',NULL,1,NULL)")
+                sql.execSQL("INSERT INTO local_driver VALUES ('synthetic','Synthetic',1,NULL)")
                 sql.version = 1
             }
             db = CoachDatabase.open(context, name)
