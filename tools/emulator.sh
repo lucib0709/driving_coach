@@ -46,7 +46,15 @@ timeout 20 adb shell svc wifi disable || echo "svc wifi disable unavailable on t
 timeout 20 adb shell cmd wifi set-wifi-enabled disabled || true
 timeout 20 adb shell svc data disable || echo "svc data disable unavailable on this image"
 deadline=$((SECONDS + 90))
+next_disable=$SECONDS
 while true; do
+    # Re-issue the best-effort disables while waiting: radios can come back after the first attempt.
+    if (( SECONDS >= next_disable )); then
+        timeout 20 adb shell cmd wifi set-wifi-enabled disabled || true
+        timeout 20 adb shell svc wifi disable || true
+        timeout 20 adb shell svc data disable || true
+        next_disable=$((SECONDS + 10))
+    fi
     network=$(adb shell dumpsys connectivity | grep -Ei 'active default network|mActiveDefaultNetwork' || true)
     if grep -Eiq '(active default network|mActiveDefaultNetwork)[:= ]+(none|null|-1)' <<< "$network"; then
         break

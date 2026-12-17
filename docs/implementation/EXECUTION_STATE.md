@@ -261,3 +261,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Test-side defects found: the editor title row is scrolled out of view and not composed, so the `editor` tag was absent while the editor was open. This made the cancel test pass vacuously and the save wait return immediately. The checks now use the Save button as the open-editor marker.
 - Privacy checkbox: each save now asserts the checkbox is ticked before tapping Save, so a missed tap fails at its own step, not later.
 - Still open: whether a ticked, saved vehicle is written. Next hosted run decides.
+
+## B27 · 002.3 hosted run 49935936841 · 2026-12-17
+
+- The privacy checkbox stayed `Off` after its tap, and the cancel tap did not close the editor. Taps inside the editor do not register reliably. Likely cause: the scroll is applied on a later frame, so the click uses the node's pre-scroll position. Fix: wait for idle after scrolling, then tap.
+- API 26 failed the offline gate again (`Active default network: 101`). The setup script now re-issues the best-effort Wi-Fi and data disables every 10 s during the 90 s gate wait. The gate itself is unchanged.
+- Local: ktlint and the androidTest compile pass. Hosted emulator results pending.

@@ -149,8 +149,11 @@ class GarageUiTest {
 
     // The garage is one lazy list. Rows and editor fields outside the viewport are not composed,
     // so every interaction first scrolls the list to the node.
+    // Scrolling is applied on a later frame. Waiting for idle keeps the click on the node's settled position.
     private fun tap(tag: String) {
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag)).performClick()
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag))
+        compose.waitForIdle()
+        compose.onNodeWithTag(tag).performClick()
     }
 
     private fun type(
@@ -158,6 +161,7 @@ class GarageUiTest {
         text: String,
     ) {
         compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag(tag))
+        compose.waitForIdle()
         // The editable node is the SetText node below the tagged field container, not the container itself.
         val editable = SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)
         val nodes = compose.onAllNodes(editable, useUnmergedTree = true).fetchSemanticsNodes()
