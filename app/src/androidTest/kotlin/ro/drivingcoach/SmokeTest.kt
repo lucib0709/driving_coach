@@ -16,6 +16,17 @@ class SmokeTest {
     @Test
     fun catalogAndNavigationSurviveRecreation() {
         compose.onNodeWithTag("start").performScrollTo().performClick()
+        // The catalog loads asynchronously. Wait for the section heading, which renders once the catalog is ready.
+        compose.waitUntil(
+            10_000,
+        ) {
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText("Add a vehicle"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         // Owned vehicles sit above the catalog in the same list, so scroll to the seed rather than assume it is composed.
         compose.onNodeWithTag("catalog").performScrollToKey("audi-a4-b9-2017-20-tdi")
         compose.onNodeWithTag("catalog").performScrollToKey("generic-obd2")

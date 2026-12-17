@@ -53,7 +53,8 @@ class GarageUiTest {
     @Before
     fun openGarage() {
         compose.onNodeWithTag("start").performScrollTo().performClick()
-        compose.waitUntil(10_000) { exists(hasTestTag("catalog")) }
+        // The catalog loads asynchronously. Wait for the section heading, which renders once the catalog is ready.
+        compose.waitUntil(10_000) { exists(hasText("Add a vehicle")) }
     }
 
     @Test

@@ -308,3 +308,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - `checks` passed. API 36 failed only `editingOneVehicleLeavesTheOtherUnchanged`: the test wrongly assumed the sorted-ID second vehicle was "Car B". Replaced with an order-independent check: exactly one original nickname remains, and the edited one shows "!".
 - API 26 failed the offline gate again (`Active default network: 101`).
+
+## B35 · 002.3 hosted run 49956028997 · 2026-12-17
+
+- `checks` passed. API 36 passed all 17 instrumented tests.
+- API 26 passed the offline gate and ran 10 tests, then `SmokeTest` failed: `couldn't find the key` for the Audi seed. The catalog loads asynchronously, and the test scrolled before it was ready.
+- Fix: the smoke test and the garage setup now wait for the "Add a vehicle" heading, which renders only once the catalog has loaded, before scrolling.
