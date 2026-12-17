@@ -34,6 +34,7 @@ import ro.drivingcoach.core.designsystem.StatusTone
 import ro.drivingcoach.core.domain.DeviceHealth
 import ro.drivingcoach.core.domain.LaunchDenial
 import ro.drivingcoach.core.domain.LaunchState
+import ro.drivingcoach.core.domain.MountState
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.SourceState
 import ro.drivingcoach.core.domain.Tick
@@ -127,6 +128,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.idleItems(
         Panel {
             state.vehicle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             Text(stringResource(R.string.idle_intro))
+            Text(stringResource(R.string.mount_instructions))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -199,6 +201,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recordingItems(
             for ((name, quality) in status.sources) {
                 val label = stringResource(if (quality.state == SourceState.LIVE) R.string.source_live else R.string.source_lost)
                 Text(stringResource(R.string.source_line, name, label, quality.samples, quality.gaps))
+            }
+            status.mountState?.let { mount ->
+                val label =
+                    when (mount) {
+                        MountState.PARKED_WINDOW -> R.string.mount_waiting
+                        MountState.STRAIGHT_MOVEMENT -> R.string.mount_aligning
+                        MountState.ESTIMATED -> R.string.mount_estimate
+                        MountState.INVALIDATED -> R.string.mount_interrupted
+                    }
+                Text(stringResource(label))
             }
             if (status.degraded) Text(stringResource(R.string.degraded))
             if (state.device.lowBattery) Text(stringResource(R.string.device_battery))

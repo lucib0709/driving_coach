@@ -148,3 +148,13 @@ Request location for one trip at a time from the visible Trip screen. Android 10
 Room schema 4 adds nullable eligible time and distance to the trip journal. Mark speed intervals eligible only after the fit passes the analysis quality gate. The experimental anticipation score uses measured eligible moving time divided by total recorded time as a conservative coverage bound. Apply the bundled distance and coverage thresholds. Leave the score unassessed on resumed or interrupted trips, incomplete evidence, or version mismatch. There is no overall score until the complete detector set is available.
 
 The beta reads stored-code samples from an immutable synthetic fixture with a transport-independent decoder. The decoder uses the documented distinction between CAN's explicit code count and legacy two-byte code positions. Active fault-code reads still require D05 stationarity, bounded read authority and H3 evidence. See [ELM327, Interpreting Trouble Codes](https://www.mouser.com/datasheet/2/813/ELM327DS-2489024.pdf#page=32).
+
+## D19 · Experimental mount estimation and enhanced transport review
+
+Use a measured stationary window followed by three qualifying straight speed changes to estimate phone alignment. The beta presents the resulting state and invalidates it on movement or a relevant gap. Proposed thresholds are bundled in the recording configuration. Until H6 establishes reliability, the estimate does not enable phone-derived events or additional score dimensions. Summary distance and speed-derived events keep the existing source and quality restrictions.
+
+The OBDeleven review found insufficient authorization and offline capability evidence for integration. It introduced no adapter access. The [research note](../research/obdeleven.md) and [transport matrix](../research/transport-limits.md) identify what would be required to revisit each candidate.
+
+## D20 · Reversible trip event annotations
+
+Trip reports can annotate events as necessary maneuvers or incorrect detections. Room schema 5 stores append-only entries and uses an explicit undo entry. Segment, batch and position identify the original event, including after a reboot and resume. The report recalculates eligible anticipation scores using current annotations and the original evidence. Trip deletion removes annotations with the trip.

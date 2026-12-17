@@ -84,4 +84,8 @@
     <string name="demo_codes">Synthetic stored codes: %1$s</string>
     <string name="history_recent_distance">%1$s: %2$.2f km of observed distance</string>
     <string name="history_recent_count">Recent trips with comparable distance data: %1$d</string>
+    <string name="feedback_necessary">Necessary maneuver</string>
+    <string name="feedback_false">Incorrect detection</string>
+    <string name="feedback_undo">Undo annotation</string>
+    <string name="feedback_more">Show more events</string>
 </resources>

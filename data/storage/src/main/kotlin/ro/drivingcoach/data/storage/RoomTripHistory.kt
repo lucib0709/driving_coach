@@ -1,6 +1,7 @@
 package ro.drivingcoach.data.storage
 
 import androidx.room.withTransaction
+import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
@@ -50,15 +51,38 @@ class RoomTripHistory(
             val trip = dao.trip(id)?.takeIf { it.outcome != null && !it.quarantined } ?: return@withTransaction null
             val rows = dao.reportEvents(id, 501)
             RecordedEvents(
-                rows.take(500).map(ChunkCodec::decodeEvent),
+                rows.take(500).map { row -> ChunkCodec.decodeEvent(row).copy(id = row.key()) },
                 rows.size > 500,
                 trip.eligibleDistanceMeters,
                 trip.eligibleMovingNanos,
                 trip.rules,
                 trip.algorithm,
                 trip.segment,
+                dao
+                    .feedback(id)
+                    .mapNotNull { item ->
+                        item.kind?.let(EventFeedback::valueOf)?.let { item.eventKey to it }
+                    }.toMap(),
             )
         }
+
+    override suspend fun recordFeedback(
+        id: String,
+        eventKey: String,
+        choice: EventFeedback?,
+    ) {
+        database.withTransaction {
+            val current = dao.feedback(id).singleOrNull { it.eventKey == eventKey }?.kind
+            require(dao.reportEvents(id, 500).any { it.key() == eventKey })
+            if (current != choice?.name) {
+                dao.insert(
+                    EventFeedbackEntity(tripId = id, eventKey = eventKey, kind = choice?.name, utcMillis = System.currentTimeMillis()),
+                )
+            }
+        }
+    }
+
+    private fun EventEntity.key(): String = "$segment.$batch.$position"
 
     override suspend fun delete(id: String): Boolean = dao.deleteClosed(id) == 1
 }

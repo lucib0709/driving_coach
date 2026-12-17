@@ -36,7 +36,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 005.4 | IN_PROGRESS | H2 H4 H5 | B58 |
 | 005.5 | IN_PROGRESS | H1 H4 H6 | B58–B59 |
 | 005.6 | NOT_STARTED | H4 H5 | — |
-| 006.1 | NOT_STARTED | H6 | — |
+| 006.1 | IN_PROGRESS | H6 | B60 |
 | 006.2 | IN_PROGRESS | H6 | B58 |
 | 006.3 | NOT_STARTED | H1 H2 H3 H4 H5 H6 H7 | — |
 | 007.1 | NOT_STARTED | none | — |
@@ -44,10 +44,10 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.3 | NOT_STARTED | none | — |
 | 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | IN_PROGRESS | none | B59 |
-| 008.2 | NOT_STARTED | none | — |
-| 008.3 | IN_PROGRESS | none | B59 |
+| 008.2 | IN_PROGRESS | none | B61 |
+| 008.3 | IN_PROGRESS | none | B59–B61 |
 | 009.1 | IN_PROGRESS | H7 | B58 |
-| 009.2 | IN_PROGRESS | none | B58 |
+| 009.2 | IN_PROGRESS | none | B58–B61 |
 | 009.3 | IN_PROGRESS | H7 | B58 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
@@ -74,7 +74,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 013.7 | NOT_STARTED | H2 H10 | — |
 | 013.8 | NOT_STARTED | H6 H10 | — |
 | 013.9 | NOT_STARTED | H6 H10 | — |
-| 013.10 | NOT_STARTED | none | — |
+| 013.10 | DONE | none | B60 |
 ## Operating rules and entry template
 
 Use NOT_STARTED → IN_PROGRESS → SOFTWARE_READY once all applicable software checks actually pass. For tasks requiring physical proof, progress to FIELD_VERIFIED only with recorded results and then DONE after review. Tasks with no physical obligation can move from SOFTWARE_READY to DONE after review. Use BLOCKED with reason, affected gate and retry condition for missing required inputs, inaccessible Actions or failed prerequisite. Preserve prior evidence and note partially completed software work. A child can remain SOFTWARE_READY while its required field runs are pending. Record major milestones independently and do not infer them from code presence.
@@ -470,3 +470,15 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Experimental anticipation reports use recorded speed-eligible distance and time with existing configurable weights and overlap handling. Overall and smoothness scores await mounted-phone calibration and lateral qualification. Room migration 3→4 is additive. Developer Mode can replay an immutable synthetic standard fault-code response. Vehicle Health shows dated signal availability; parked setup shows live standard values.
 - Remaining implementation and eligibility gates include automatic strong-identity reconnect, mount calibration and full fusion, active stationary diagnostics and safe trace tooling, complete reporting and annotation, P1 transport and vehicle-specific integrations. No enhanced request or EV energy signal is enabled without approved variant evidence. Field runs and stable signing still require the appropriate device, adapters, vehicle evidence or owner approval.
 - Resume software work at 006.1 with the mounted-phone calibration and invalidation path. Use the raw motion streams and D08 quality constants already recorded by the beta. Review 004.1 against D05 before enabling any active diagnostic interaction. Track single-vehicle and single-adapter evidence separately for 012–013 and keep all customer-identifying details out of Git.
+
+## B60 · Mount estimation and adapter authorization review · 2026-12-17
+
+- Added configured stationary gravity estimation, straight-line direction estimation and mount-change invalidation. The Trip screen reports the experimental state. It does not enable phone-derived event scoring. Remaining 006 work includes fused lateral and longitudinal quality, qualified axis evidence, replay equivalence and H6.
+- 013.10 public-document review is in [OBDeleven feasibility](../research/obdeleven.md) and [transport limits](../research/transport-limits.md). The decision is to keep the integration disabled. BLE, USB and unverified vehicle-specific definitions remain gated.
+- First integration run [50077588310](https://github.com/lucib0709/driving_coach/actions/runs/50077588310) passed checks and both emulator jobs. Its packaging and download verification were superseded by the next push. The final candidate requires the complete Actions gate on its own commit.
+
+## B61 · Event review and beta release candidate · 2026-12-17
+
+- Added on-device event annotations and undo with append-only Room v5 audit entries. The report retains original event counts, excludes annotated events from eligible scores and computes the result from the pinned rules. It shows recent observed distance only for matching vehicle and rule version.
+- Keep overall scoring unassessed until lateral motion and full detector coverage are qualified. The next software path is calibrated source fusion and repeatable replay with mount invalidation. The next diagnostic path is a D05-gated live workbench on the bench. P1 and OEM work stays scoped to approved adapter documentation and the particular verified vehicle variant.
+- [Run 50080456643](https://github.com/lucib0709/driving_coach/actions/runs/50080456643) passed unit, replay, policy and schema checks. Android lint found that the standalone sensors module did not declare its location permissions and could not recognize its indirect permission guard. The follow-up places the declarations in that module, explicitly checks precise access immediately before subscription and handles a concurrent revocation. No background location or network permission was added.

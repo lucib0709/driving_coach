@@ -215,7 +215,10 @@ fun CoachApp(graph: AppGraph) {
                                 )
                                 if (developer) {
                                     OutlinedButton(
-                                        onClick = { demo = true },
+                                        onClick = {
+                                            showCodes = true
+                                            demo = true
+                                        },
                                         enabled = !serviceBusy,
                                     ) { Text(stringResource(R.string.diagnostic_replay)) }
                                 }

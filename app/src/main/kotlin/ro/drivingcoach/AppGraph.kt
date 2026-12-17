@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import ro.drivingcoach.core.analytics.MountCalibration
 import ro.drivingcoach.core.analytics.StandardSpeedAnalysis
 import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.GarageService
@@ -145,8 +146,16 @@ class AppGraph(
                 }
             val decoder = requireNotNull(frame.snapshot.decoder)
             val experimental = experimentalEvents()
+            val mount = capture.getJSONObject("mount")
             val algorithm = if (experimental) "speed-experimental-v1" else "capture-only"
-            val revisions = TripRevisions("${rules.version}-${rules.digest}", frame.snapshot.revision, null, decoder, algorithm)
+            val revisions =
+                TripRevisions(
+                    "${rules.version}-${rules.digest}",
+                    frame.snapshot.revision,
+                    if (experimental) "mount-estimator-v1" else null,
+                    decoder,
+                    algorithm,
+                )
             recoverJournal()
             RecordingSessionCoordinator(
                 CheckpointWriter(
@@ -162,7 +171,20 @@ class AppGraph(
                 IdSource { resumeId ?: UUID.randomUUID().toString() },
                 scope,
                 analysis = {
-                    if (experimental) SpeedEventInput(StandardSpeedAnalysis(rules)) else SessionAnalysis.None
+                    if (experimental) {
+                        val calibration =
+                            MountCalibration(
+                                rules.quality,
+                                mount.getLong("parkedMillis") * 1_000_000L,
+                                mount.getDouble("stillTolerance"),
+                                mount.getDouble("tiltCosine"),
+                                mount.getDouble("directionCosine"),
+                                mount.getInt("directionSamples"),
+                            )
+                        SpeedEventInput(StandardSpeedAnalysis(rules), MountInput(calibration))
+                    } else {
+                        SessionAnalysis.None
+                    }
                 },
                 launcher = SessionLauncher { PreparedSession(vehicle.id.value, adapter, link, inputs) },
             )

@@ -29,4 +29,9 @@
     <string name="allow_notifications">Permite notificările</string>
     <string name="app_settings">Permisiuni aplicație</string>
     <string name="resume_interrupted">Reia cursa întreruptă</string>
+    <string name="mount_instructions">Fixează telefonul în suport cât timp vehiculul este parcat. Lasă-l în suport pe durata cursei.</string>
+    <string name="mount_waiting">Se așteaptă măsurători cu telefonul nemișcat</string>
+    <string name="mount_aligning">Se așteaptă deplasarea în linie dreaptă</string>
+    <string name="mount_estimate">Alinierea în suport a fost estimată experimental</string>
+    <string name="mount_interrupted">Alinierea în suport a fost întreruptă</string>
 </resources>

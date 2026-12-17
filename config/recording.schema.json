@@ -2,23 +2,106 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "wake", "heartbeatMaxAgeMillis", "refreshMillis", "motionPeriodMicros", "locationPeriodMillis"],
+  "required": [
+    "version",
+    "wake",
+    "heartbeatMaxAgeMillis",
+    "refreshMillis",
+    "motionPeriodMicros",
+    "locationPeriodMillis",
+    "mount"
+  ],
   "properties": {
-    "version": {"const": 1},
+    "version": {
+      "const": 1
+    },
     "wake": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["enabled", "timeoutMillis", "renewAfterMillis", "tickMillis"],
+      "required": [
+        "enabled",
+        "timeoutMillis",
+        "renewAfterMillis",
+        "tickMillis"
+      ],
       "properties": {
-        "enabled": {"type": "boolean"},
-        "timeoutMillis": {"type": "integer", "minimum": 10000, "maximum": 120000},
-        "renewAfterMillis": {"type": "integer", "minimum": 5000, "maximum": 110000},
-        "tickMillis": {"type": "integer", "minimum": 1000, "maximum": 15000}
+        "enabled": {
+          "type": "boolean"
+        },
+        "timeoutMillis": {
+          "type": "integer",
+          "minimum": 10000,
+          "maximum": 120000
+        },
+        "renewAfterMillis": {
+          "type": "integer",
+          "minimum": 5000,
+          "maximum": 110000
+        },
+        "tickMillis": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 15000
+        }
       }
     },
-    "heartbeatMaxAgeMillis": {"type": "integer", "minimum": 5000, "maximum": 60000},
-    "locationPeriodMillis": {"type": "integer", "minimum": 1000, "maximum": 10000},
-    "motionPeriodMicros": {"type": "integer", "minimum": 20000, "maximum": 40000},
-    "refreshMillis": {"type": "integer", "minimum": 1000, "maximum": 30000}
+    "heartbeatMaxAgeMillis": {
+      "type": "integer",
+      "minimum": 5000,
+      "maximum": 60000
+    },
+    "locationPeriodMillis": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 10000
+    },
+    "motionPeriodMicros": {
+      "type": "integer",
+      "minimum": 20000,
+      "maximum": 40000
+    },
+    "refreshMillis": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 30000
+    },
+    "mount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parkedMillis",
+        "stillTolerance",
+        "tiltCosine",
+        "directionCosine",
+        "directionSamples"
+      ],
+      "properties": {
+        "parkedMillis": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 10000
+        },
+        "stillTolerance": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.5
+        },
+        "tiltCosine": {
+          "type": "number",
+          "minimum": 0.9,
+          "maximum": 0.999
+        },
+        "directionCosine": {
+          "type": "number",
+          "minimum": 0.85,
+          "maximum": 0.99
+        },
+        "directionSamples": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 10
+        }
+      }
+    }
   }
 }

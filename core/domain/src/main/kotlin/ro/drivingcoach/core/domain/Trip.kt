@@ -36,6 +36,8 @@ enum class TripOutcome { COMPLETED, INTERRUPTED }
 
 enum class SourceState { LIVE, LOST }
 
+enum class MountState { PARKED_WINDOW, STRAIGHT_MOVEMENT, ESTIMATED, INVALIDATED }
+
 // Counts since the trip started. watermark is the newest accepted sample time. Older samples are journaled as gaps.
 data class SourceQuality(
     val state: SourceState,
@@ -57,6 +59,7 @@ sealed interface RecordingStatus {
         val sources: Map<String, SourceQuality> = emptyMap(),
         val startedAt: Tick? = null,
         val analysisFailed: Boolean = false,
+        val mountState: MountState? = null,
     ) : RecordingStatus {
         fun checkpointAgeNanos(now: Tick): Long? = lastCheckpoint?.let { (now.nanos - it.nanos).coerceAtLeast(0) }
 

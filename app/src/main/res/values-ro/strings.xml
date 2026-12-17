@@ -83,4 +83,8 @@
     <string name="demo_codes">Coduri stocate sintetice: %1$s</string>
     <string name="history_recent_distance">%1$s: %2$.2f km distanță observată</string>
     <string name="history_recent_count">Curse recente cu date comparabile despre distanță: %1$d</string>
+    <string name="feedback_necessary">Manevră necesară</string>
+    <string name="feedback_false">Detecție incorectă</string>
+    <string name="feedback_undo">Anulează adnotarea</string>
+    <string name="feedback_more">Afișează mai multe evenimente</string>
 </resources>

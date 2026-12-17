@@ -135,3 +135,18 @@ data class EventEntity(
     val position: Int,
     val evidence: ByteArray,
 )
+
+@Entity(
+    tableName = "event_feedback",
+    foreignKeys = [
+        ForeignKey(entity = TripEntity::class, parentColumns = ["tripId"], childColumns = ["tripId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [androidx.room.Index("tripId", "eventKey")],
+)
+data class EventFeedbackEntity(
+    @PrimaryKey(autoGenerate = true) val ordinal: Long = 0,
+    val tripId: String,
+    val eventKey: String,
+    val kind: String?,
+    val utcMillis: Long,
+)

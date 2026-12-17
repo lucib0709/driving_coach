@@ -63,8 +63,15 @@ class GnssSource(
                         ) = Unit
                     }
                 try {
+                    // Android can revoke while-in-use access between the initial provider check and this call.
+                    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                        close()
+                        return@callbackFlow
+                    }
                     manager.requestLocationUpdates(provider, intervalMillis, 0f, listener, Looper.getMainLooper())
                     awaitClose()
+                } catch (_: SecurityException) {
+                    close()
                 } finally {
                     manager.removeUpdates(listener)
                 }

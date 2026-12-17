@@ -21,6 +21,7 @@ import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InterruptedTrip
+import ro.drivingcoach.core.domain.MountState
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.RecordingControl
 import ro.drivingcoach.core.domain.RecordingStatus
@@ -61,6 +62,10 @@ class NamedSource private constructor(
 // Implementations must not block. A failure disables analysis for the trip and never stops capture.
 interface SessionAnalysis {
     fun accept(observation: Observation): List<DrivingEvent>
+
+    val mountState: MountState? get() = null
+
+    fun traceQuality(observation: Observation): String? = null
 
     fun usedForAnalysis(observation: Observation): Boolean = false
 
@@ -348,7 +353,9 @@ class RecordingSessionCoordinator(
             }
             try {
                 val proven = entry.quality == "qualified" && runCatching { session.analysis.usedForAnalysis(entry) }.getOrDefault(false)
-                store.append(session.tripId, if (proven) entry.copy(quality = "analysis-eligible") else entry, events)
+                val diagnostics = runCatching { session.analysis.traceQuality(entry) }.getOrNull()
+                val quality = if (proven) "analysis-eligible" else diagnostics ?: entry.quality
+                store.append(session.tripId, entry.copy(quality = quality), events)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -468,6 +475,7 @@ class RecordingSessionCoordinator(
             sources = session.tallies.mapValues { it.value.quality() },
             startedAt = session.startedAt,
             analysisFailed = session.analysisFailed,
+            mountState = session.analysis.mountState,
         )
 
     companion object {

@@ -29,4 +29,9 @@
     <string name="allow_notifications">Allow notifications</string>
     <string name="app_settings">App permissions</string>
     <string name="resume_interrupted">Resume the interrupted trip</string>
+    <string name="mount_instructions">Secure your phone in its mount while parked. Leave it in place during the trip.</string>
+    <string name="mount_waiting">Waiting for still phone measurements</string>
+    <string name="mount_aligning">Waiting for straight movement</string>
+    <string name="mount_estimate">Experimental mount alignment estimated</string>
+    <string name="mount_interrupted">Mount alignment interrupted</string>
 </resources>

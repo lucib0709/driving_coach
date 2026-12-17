@@ -10,6 +10,7 @@ object StandardDtcDecoder {
     ): List<String>? {
         if (payload.firstOrNull() != 0x43.toByte() || payload.size > MAX_PAYLOAD_BYTES) return null
         val offset = if (format == Format.ISO_15765) 2 else 1
+        if (format == Format.LEGACY && payload.size != 7) return null
         if (payload.size < offset || (payload.size - offset) % 2 != 0) return null
         val pairs = (payload.size - offset) / 2
         if (format == Format.ISO_15765 && (payload[1].toInt() and 0xFF) != pairs) return null

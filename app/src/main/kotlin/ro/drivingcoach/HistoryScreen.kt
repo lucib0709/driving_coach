@@ -6,9 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,11 +33,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ro.drivingcoach.core.analytics.Annotation
+import ro.drivingcoach.core.analytics.AnnotationKind
 import ro.drivingcoach.core.analytics.AnnotationLedger
 import ro.drivingcoach.core.analytics.DimensionScore
 import ro.drivingcoach.core.analytics.Exposure
 import ro.drivingcoach.core.analytics.ScoringPipeline
 import ro.drivingcoach.core.designsystem.Panel
+import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.EventType
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.RuleSet
@@ -52,6 +58,9 @@ internal fun HistoryScreen(
     val history = graph.history
     val rules = remember(graph) { runCatching { graph.rules() }.getOrNull() }
     var details by remember { mutableStateOf<TripSummary?>(null) }
+    var feedbackVersion by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf(false) }
+    var feedbackError by remember { mutableStateOf(false) }
     var evidence by remember { mutableStateOf<RecordedEvents?>(null) }
     var rows by remember { mutableStateOf<List<TripSummary>?>(null) }
     var budget by remember { mutableIntStateOf(20) }
@@ -98,7 +107,7 @@ internal fun HistoryScreen(
                 }
             }
         }
-    LaunchedEffect(history, details) {
+    LaunchedEffect(history, details, feedbackVersion) {
         evidence = null
         details?.let { row ->
             try {
@@ -182,7 +191,24 @@ internal fun HistoryScreen(
         AlertDialog(
             onDismissRequest = { details = null },
             title = { Text(stringResource(R.string.history_report)) },
-            text = { ReportEvidence(row, report, rules) },
+            text = {
+                ReportEvidence(row, report, rules, !editing, feedbackError) { eventKey, choice ->
+                    editing = true
+                    scope.launch {
+                        try {
+                            history.recordFeedback(row.id, eventKey, choice)
+                            feedbackVersion++
+                            feedbackError = false
+                        } catch (failure: CancellationException) {
+                            throw failure
+                        } catch (_: Exception) {
+                            feedbackError = true
+                        } finally {
+                            editing = false
+                        }
+                    }
+                }
+            },
             confirmButton = { TextButton(onClick = { details = null }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
@@ -232,16 +258,22 @@ private fun ReportEvidence(
     summary: TripSummary,
     evidence: RecordedEvents?,
     rules: RuleSet?,
+    editable: Boolean,
+    failed: Boolean,
+    onFeedback: (String, EventFeedback?) -> Unit,
 ) {
+    var eventsShown by remember(summary.id) { mutableIntStateOf(20) }
     val exposure = exposure(summary, evidence)
     val versionMatches = rules != null && evidence?.rules == "${rules.version}-${rules.digest}"
     val anticipation =
         if (rules != null && evidence != null && versionMatches && exposure != null) {
-            ScoringPipeline.run(evidence.rows, exposure, rules.score, rules.quality, AnnotationLedger()).report.anticipation
+            val annotations = evidence.feedback.map { (id, kind) -> Annotation(id, AnnotationKind.valueOf(kind.name), revoked = false) }
+            ScoringPipeline.run(evidence.rows, exposure, rules.score, rules.quality, AnnotationLedger(annotations)).report.anticipation
         } else {
             null
         }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (failed) Text(stringResource(R.string.history_error))
         if (anticipation is DimensionScore.Assessed) {
             Text(stringResource(R.string.history_anticipation_score, anticipation.value))
         } else {
@@ -256,19 +288,38 @@ private fun ReportEvidence(
                 .groupingBy { it.type }
                 .eachCount()
         events.entries.sortedBy { it.key }.forEach { (type, count) ->
-            val label =
-                when (type) {
-                    EventType.E01 -> R.string.history_e01
-                    EventType.E02 -> R.string.history_e02
-                    EventType.E03 -> R.string.history_e03
-                    EventType.E04 -> R.string.history_e04
-                    EventType.E05 -> R.string.history_e05
-                    EventType.E10 -> R.string.history_e10
+            Text(stringResource(R.string.history_event_line, stringResource(eventLabel(type)), count))
+        }
+        evidence?.rows?.take(eventsShown)?.forEachIndexed { index, event ->
+            val choice = evidence.feedback[event.id]
+            Text(stringResource(R.string.history_event_line, stringResource(eventLabel(event.type)), index + 1))
+            if (choice != null) {
+                Text(stringResource(if (choice == EventFeedback.NECESSARY) R.string.feedback_necessary else R.string.feedback_false))
+                TextButton(enabled = editable, onClick = { onFeedback(event.id, null) }) { Text(stringResource(R.string.feedback_undo)) }
+            } else {
+                TextButton(enabled = editable, onClick = { onFeedback(event.id, EventFeedback.NECESSARY) }) {
+                    Text(stringResource(R.string.feedback_necessary))
                 }
-            Text(stringResource(R.string.history_event_line, stringResource(label), count))
+                TextButton(enabled = editable, onClick = { onFeedback(event.id, EventFeedback.FALSE_POSITIVE) }) {
+                    Text(stringResource(R.string.feedback_false))
+                }
+            }
+        }
+        if ((evidence?.rows?.size ?: 0) > eventsShown) {
+            TextButton(onClick = { eventsShown += 20 }) { Text(stringResource(R.string.feedback_more)) }
         }
     }
 }
+
+private fun eventLabel(type: EventType): Int =
+    when (type) {
+        EventType.E01 -> R.string.history_e01
+        EventType.E02 -> R.string.history_e02
+        EventType.E03 -> R.string.history_e03
+        EventType.E04 -> R.string.history_e04
+        EventType.E05 -> R.string.history_e05
+        EventType.E10 -> R.string.history_e10
+    }
 
 private fun exposure(
     summary: TripSummary,

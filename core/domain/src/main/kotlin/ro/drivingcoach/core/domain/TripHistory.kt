@@ -13,6 +13,8 @@ data class TripSummary(
     val quarantined: Boolean,
 )
 
+enum class EventFeedback { NECESSARY, FALSE_POSITIVE }
+
 data class RecordedEvents(
     val rows: List<DrivingEvent>,
     val limitReached: Boolean,
@@ -21,6 +23,7 @@ data class RecordedEvents(
     val rules: String,
     val algorithm: String,
     val segments: Long,
+    val feedback: Map<String, EventFeedback>,
 )
 
 interface TripHistory {
@@ -30,6 +33,12 @@ interface TripHistory {
     ): List<TripSummary>
 
     suspend fun details(id: String): RecordedEvents?
+
+    suspend fun recordFeedback(
+        id: String,
+        eventKey: String,
+        choice: EventFeedback?,
+    )
 
     suspend fun delete(id: String): Boolean
 }

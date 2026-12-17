@@ -9,5 +9,12 @@
   "heartbeatMaxAgeMillis": 15000,
   "refreshMillis": 5000,
   "motionPeriodMicros": 40000,
-  "locationPeriodMillis": 1000
+  "locationPeriodMillis": 1000,
+  "mount": {
+    "parkedMillis": 2500,
+    "stillTolerance": 0.2,
+    "tiltCosine": 0.98,
+    "directionCosine": 0.94,
+    "directionSamples": 3
+  }
 }

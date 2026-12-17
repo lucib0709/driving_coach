@@ -126,6 +126,19 @@ interface TripDao {
         limit: Int,
     ): List<EventEntity>
 
+    @Insert suspend fun insert(row: EventFeedbackEntity)
+
+    @Query(
+        """
+        SELECT f.* FROM event_feedback f
+        WHERE f.tripId = :id AND f.ordinal = (
+            SELECT MAX(previous_feedback.ordinal) FROM event_feedback previous_feedback
+            WHERE previous_feedback.tripId = f.tripId AND previous_feedback.eventKey = f.eventKey
+        )
+        """,
+    )
+    suspend fun feedback(id: String): List<EventFeedbackEntity>
+
     @Query("DELETE FROM trip WHERE tripId = :id AND outcome IS NOT NULL")
     suspend fun deleteClosed(id: String): Int
 
