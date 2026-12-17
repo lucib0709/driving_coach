@@ -52,7 +52,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
 | 010.3 | NOT_STARTED | H7 | — |
-| 011.1 | NOT_STARTED | none | — |
+| 011.1 | IN_PROGRESS | none | B62 (beta gate) |
 | 011.2 | NOT_STARTED | H8 | — |
 | 011.3 | NOT_STARTED | H1 H2 H3 H4 H5 H6 H7 H8 | — |
 | 011.4 | NOT_STARTED | H8 | — |
@@ -482,3 +482,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Added on-device event annotations and undo with append-only Room v5 audit entries. The report retains original event counts, excludes annotated events from eligible scores and computes the result from the pinned rules. It shows recent observed distance only for matching vehicle and rule version.
 - Keep overall scoring unassessed until lateral motion and full detector coverage are qualified. The next software path is calibrated source fusion and repeatable replay with mount invalidation. The next diagnostic path is a D05-gated live workbench on the bench. P1 and OEM work stays scoped to approved adapter documentation and the particular verified vehicle variant.
 - [Run 50080456643](https://github.com/lucib0709/driving_coach/actions/runs/50080456643) passed unit, replay, policy and schema checks. Android lint found that the standalone sensors module did not declare its location permissions and could not recognize its indirect permission guard. The follow-up places the declarations in that module, explicitly checks precise access immediately before subscription and handles a concurrent revocation. No background location or network permission was added.
+
+## B62 · Verified Android beta APK · 2026-12-17
+
+- [GitHub Actions run 50082052238](https://github.com/lucib0709/driving_coach/actions/runs/50082052238) passed every job for `afe66d34b6482291c403a01a90ea8cbb182c1034` on `implementation/android-foundation`. Checks included 20 Python policy and configuration tests, strict Gradle architecture, style, schema, unit and replay checks, and lint. API 26 and 36 each ran all 33 connected tests. API 26 offline proof remains waived under B41. The API 36 offline gate passed.
+- Hosted online and offline assembly audited both APK variants and verified 21 bundled JSON files. The [verified debug 0.1.0 ZIP](https://github.com/lucib0709/driving_coach/actions/runs/50082052238/artifacts/17132170516) contains the exact downloadable APK that installed and launched on a clean API 36 emulator. It uses an ephemeral debug signature. See [the phone-only beta installation guide](../release/BETA.md).
+- Supplemental agent checks passed with strict offline Gradle, including `ktlintCheck architectureCheck validateProfiles validateAnalytics :app:assembleDebug :app:assembleRelease verifyOfflineApk verifyBundledAssets`, sensor module lint, app debug and release lint, instrumentation compilation and a synthetic SQLite exercise of the generated 4→5 migration, report queries, append-only annotation undo and cascading deletion. No new optional Android test suites were added for the beta.
+- The beta covers the live handoff, explicit parked resume, raw phone capture, optional GPS, local reporting and event review, and synthetic diagnostics. Automatic recovery with strong identity evidence, qualified fusion, full scoring and score revision history, live diagnostic authority and trace handling, and enhanced vehicle features still have open work. No H1–H10 physical tests ran for this candidate. Stable release signing and same-key upgrade proof remain separate requirements.
