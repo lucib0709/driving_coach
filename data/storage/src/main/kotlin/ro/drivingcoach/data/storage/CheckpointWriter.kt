@@ -1,0 +1,219 @@
+package ro.drivingcoach.data.storage
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.GapReason
+import ro.drivingcoach.core.domain.Observation
+import ro.drivingcoach.core.domain.Reading
+import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.Telemetry
+import ro.drivingcoach.core.domain.Tick
+import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripRevisions
+import ro.drivingcoach.core.domain.TripStore
+
+// A sealed batch stays available for an identical retry until Room acknowledges commit.
+// Producers only take the short queue monitor, never the suspending writer mutex.
+class CheckpointWriter(
+    private val db: CoachDatabase,
+    private val policy: StoragePolicy,
+    private val clock: SessionClock,
+    private val revisions: TripRevisions,
+    private val availableBytes: () -> Long,
+) : TripStore {
+    override val checkpointIntervalMillis = policy.checkpointMillis
+
+    private val dao = db.trips()
+    private val writer = Mutex()
+    private val monitor = Any()
+    private var accepting: String? = null
+    private var queue = Buffer()
+    private var pending: Buffer? = null
+    private var previous: CheckpointEntity? = null
+    private var usedBytes = 0L
+
+    private class Buffer {
+        val observations = mutableListOf<Observation>()
+        val events = mutableListOf<DrivingEvent>()
+        var overflow = 0L
+        var firstLoss = 0L
+        var lastLoss = 0L
+        var at = 0L
+    }
+
+    override suspend fun open(
+        tripId: String,
+        vehicleId: String,
+        adapterId: String,
+    ) = writer.withLock {
+        check(accepting == null)
+        val utc = clock.utc().toEpochMilli()
+        db.expire(utc, policy)
+        db.withTransaction {
+            check(dao.interrupted().none { it.outcome == null })
+            usedBytes = dao.rawBytes()
+            check(availableBytes() > policy.reserve && usedBytes < policy.rawBudget)
+            val selection = checkNotNull(db.garage().selection())
+            require(selection.vehicleId == vehicleId && selection.adapterId == adapterId)
+            val car = checkNotNull(db.garage().vehicle(vehicleId))
+            dao.insert(
+                TripEntity(
+                    tripId,
+                    vehicleId,
+                    selection.driverId,
+                    adapterId,
+                    selection.revision,
+                    car.catalogRevision,
+                    car.catalogDigest,
+                    revisions.rules,
+                    revisions.decoder,
+                    revisions.algorithm,
+                    1,
+                ),
+            )
+            dao.insert(SegmentEntity(tripId, 1, clock.elapsed().nanos, utc, revisions.capabilities, revisions.calibration))
+        }
+        previous = null
+        pending = null
+        synchronized(monitor) {
+            queue = Buffer()
+            accepting = tripId
+        }
+    }
+
+    override fun append(
+        tripId: String,
+        observation: Observation,
+        events: List<DrivingEvent>,
+    ) {
+        synchronized(monitor) {
+            check(accepting == tripId)
+            if (queue.observations.size >= policy.capacity || queue.events.size + events.size > policy.capacity || queue.overflow > 0) {
+                val tick = observation.telemetry.at.nanos
+                if (queue.overflow == 0L) queue.firstLoss = tick
+                queue.lastLoss = maxOf(tick, queue.lastLoss)
+                queue.overflow = Math.addExact(queue.overflow, (observation.telemetry as? Telemetry.Gap)?.dropped ?: 1L)
+            } else {
+                queue.observations.add(observation)
+                queue.events.addAll(events)
+            }
+        }
+    }
+
+    override suspend fun checkpoint(
+        tripId: String,
+        at: Tick,
+    ) = writer.withLock {
+        check(accepting == tripId)
+        flush(tripId, at)
+    }
+
+    private suspend fun flush(
+        id: String,
+        at: Tick,
+    ) {
+        pending?.let { commit(id, it) }
+        val buffer =
+            synchronized(monitor) {
+                if (queue.observations.isEmpty() && queue.overflow == 0L && previous?.atNanos == at.nanos) return
+                queue.also {
+                    queue = Buffer()
+                    it.at = at.nanos
+                    if (it.overflow > 0L) {
+                        it.observations += Observation("journal", Telemetry.Gap(Tick(it.firstLoss), GapReason.QUEUE_FULL, it.overflow))
+                    }
+                    pending = it
+                }
+            }
+        commit(id, buffer)
+    }
+
+    private suspend fun commit(
+        id: String,
+        buffer: Buffer,
+    ) {
+        val prior = previous
+        val batch = (prior?.batch ?: 0L) + 1
+        val first = prior?.nextSequence ?: 0L
+        val rows = buffer.observations
+        val chunk = ChunkEntity(id, 1, batch, ChunkCodec.VERSION, ChunkCodec.encode(rows))
+        val events = buffer.events.mapIndexed { i, event -> EventEntity(id, 1, batch, i, ChunkCodec.evidence(event)) }
+        val gaps =
+            rows.mapIndexedNotNull { i, row ->
+                val gap = row.telemetry as? Telemetry.Gap ?: return@mapIndexedNotNull null
+                val end = if (buffer.overflow > 0 && i == rows.lastIndex) buffer.lastLoss else null
+                GapEntity(id, 1, batch, i, row.source, gap.at.nanos, end, gap.reason.name, gap.dropped, true)
+            }
+        val samples = rows.mapNotNull { it.telemetry as? Telemetry.Sample }
+        val measured = samples.count { it.reading is Reading.Measured }
+        val cursor =
+            CheckpointEntity(
+                id,
+                1,
+                batch,
+                buffer.at,
+                first,
+                first + rows.size,
+                (prior?.measured ?: 0) + measured,
+                (prior?.missing ?: 0) + samples.size - measured,
+                gaps.fold(prior?.dropped ?: 0L) { total, gap -> Math.addExact(total, checkNotNull(gap.dropped)) },
+                (prior?.eventCount ?: 0) + events.size,
+                byteArrayOf(),
+            )
+        val sealed = cursor.copy(checksum = ChunkCodec.checksum(cursor, chunk, gaps, events))
+        db.withTransaction {
+            val trip = checkNotNull(dao.trip(id))
+            check(trip.outcome == null && trip.segment == sealed.segment)
+            if (trip.cursor == batch) {
+                check(dao.checkpoint(id, 1, batch)?.checksum.contentEquals(sealed.checksum))
+                return@withTransaction
+            }
+            check(trip.cursor == batch - 1 && buffer.at >= (prior?.atNanos ?: dao.segment(id, 1).origin))
+            check(chunk.payload.size <= 524288 && usedBytes + chunk.payload.size <= policy.rawBudget)
+            check(availableBytes() >= policy.reserve + chunk.payload.size + events.sumOf { it.evidence.size } + gaps.size * 256L + 65536)
+            dao.insert(sealed)
+            dao.insert(chunk)
+            dao.gaps(gaps)
+            dao.events(events)
+            dao.update(trip.copy(cursor = batch))
+        }
+        usedBytes += chunk.payload.size
+        previous = sealed
+        pending = null
+    }
+
+    override suspend fun finish(
+        tripId: String,
+        outcome: TripOutcome,
+    ) = writer.withLock {
+        synchronized(monitor) {
+            check(accepting == tripId)
+            accepting = null
+        }
+        val now = clock.utc().toEpochMilli()
+        var terminal = TripOutcome.INTERRUPTED
+        try {
+            flush(tripId, clock.elapsed())
+            terminal = outcome
+        } finally {
+            db.withTransaction {
+                val trip = checkNotNull(dao.trip(tripId))
+                dao.update(trip.copy(outcome = terminal.name, closedUtc = now))
+            }
+        }
+        db.expire(now, policy)
+    }
+}
+
+internal suspend fun CoachDatabase.expire(
+    now: Long,
+    policy: StoragePolicy,
+) {
+    val cutoff = now - policy.retentionMillis
+    withTransaction {
+        trips().deleteExpired(cutoff)
+        trips().markExpired(cutoff)
+    }
+}

@@ -9,7 +9,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
+import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.Telemetry
@@ -21,6 +24,8 @@ import java.time.Instant
 private class FakeStore(
     private val failCheckpointAt: Int = Int.MAX_VALUE,
 ) : TripStore {
+    override val checkpointIntervalMillis = 5_000L
+
     val opens = mutableListOf<String>()
     val checkpoints = mutableListOf<String>()
     val finishes = mutableListOf<Pair<String, TripOutcome>>()
@@ -32,6 +37,16 @@ private class FakeStore(
         adapterId: String,
     ) {
         opens += tripId
+    }
+
+    val rows = mutableListOf<Observation>()
+
+    override fun append(
+        tripId: String,
+        observation: Observation,
+        events: List<DrivingEvent>,
+    ) {
+        rows += observation
     }
 
     override suspend fun checkpoint(
@@ -137,6 +152,9 @@ class RecordingSessionCoordinatorTest {
             advanceTimeBy(1)
             val status = coordinator.status.value as RecordingStatus.Recording
             assertTrue(status.degraded)
+            assertEquals(GapReason.DISCONNECTED, (store.rows.single().telemetry as Telemetry.Gap).reason)
+            assertEquals(listOf("trip-1"), store.checkpoints)
+            assertEquals(42L, status.checkpointAgeNanos(Tick(1_000_000_042)))
             assertEquals(setOf("imu"), status.liveSources)
             coordinator.stop()
         }
@@ -151,6 +169,35 @@ class RecordingSessionCoordinatorTest {
             advanceTimeBy(1)
             assertTrue(coordinator.status.value is RecordingStatus.Interrupted)
             assertEquals(listOf("trip-1" to TripOutcome.INTERRUPTED), store.finishes)
+            assertEquals(1, lease.releases)
+        }
+
+    @Test
+    fun samplesReachJournalAndExpiredLeaseInterruptsEvenWhenSilent() =
+        runTest {
+            val store = FakeStore()
+            val lease = FakeLease()
+            val coordinator = coordinator(backgroundScope, store)
+            val gap = Telemetry.Gap(Tick(20), GapReason.OUT_OF_ORDER, 2)
+            coordinator.start(
+                "car",
+                "adapter",
+                lease,
+                listOf(
+                    NamedSource(
+                        "imu",
+                        flow {
+                            emit(gap)
+                            awaitCancellation()
+                        },
+                    ),
+                ),
+            )
+            advanceTimeBy(1)
+            assertEquals(listOf(Observation("imu", gap)), store.rows)
+            lease.current = false
+            advanceTimeBy(5000)
+            assertEquals(RecordingStatus.Interrupted("trip-1", "lease expired"), coordinator.status.value)
             assertEquals(1, lease.releases)
         }
 

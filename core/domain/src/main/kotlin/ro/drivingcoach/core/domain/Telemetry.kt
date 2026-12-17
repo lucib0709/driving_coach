@@ -67,7 +67,7 @@ sealed interface Telemetry {
         val dropped: Long,
     ) : Telemetry {
         init {
-            require(dropped > 0)
+            require(dropped > 0 || (reason == GapReason.DISCONNECTED && dropped == 0L))
         }
     }
 }

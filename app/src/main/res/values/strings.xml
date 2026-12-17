@@ -26,4 +26,6 @@
     <string name="system">Use device setting</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
+    <string name="journal_interrupted">A trip was interrupted. Only verified data is available. Recording has stopped.</string>
+    <string name="journal_unavailable">Trip storage is unavailable. Recording cannot start.</string>
 </resources>

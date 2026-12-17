@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "retentionDays", "rawBudgetMiB", "reserveMiB", "queueCapacity", "checkpointMillis"],
+  "properties": {
+    "version": {"const": 1},
+    "retentionDays": {"type": "integer", "minimum": 1, "maximum": 365},
+    "rawBudgetMiB": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "reserveMiB": {"type": "integer", "minimum": 128, "maximum": 4096},
+    "queueCapacity": {"type": "integer", "minimum": 1, "maximum": 1024},
+    "checkpointMillis": {"type": "integer", "minimum": 1000, "maximum": 5000}
+  }
+}

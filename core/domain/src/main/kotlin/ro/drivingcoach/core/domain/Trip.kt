@@ -1,11 +1,19 @@
 package ro.drivingcoach.core.domain
 
-// Durable trip writes. Implementations must commit each call atomically and report failures by throwing.
+// append queues observations. Only acknowledged checkpoints and terminal writes are durable.
 interface TripStore {
+    val checkpointIntervalMillis: Long
+
     suspend fun open(
         tripId: String,
         vehicleId: String,
         adapterId: String,
+    )
+
+    fun append(
+        tripId: String,
+        observation: Observation,
+        events: List<DrivingEvent> = emptyList(),
     )
 
     suspend fun checkpoint(
@@ -29,7 +37,9 @@ sealed interface RecordingStatus {
         val liveSources: Set<String>,
         val lastCheckpoint: Tick?,
         val degraded: Boolean,
-    ) : RecordingStatus
+    ) : RecordingStatus {
+        fun checkpointAgeNanos(now: Tick): Long? = lastCheckpoint?.let { (now.nanos - it.nanos).coerceAtLeast(0) }
+    }
 
     data class Completed(
         val tripId: String,

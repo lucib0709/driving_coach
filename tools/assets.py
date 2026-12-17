@@ -53,6 +53,7 @@ def profiles(folder=Path("vehicle-profiles")):
 
 
 def analytics(text=None):
+    schema(Path("config/storage.schema.json")).validate(read_json(Path("config/storage-v1.json").read_text()))
     data = read_json(Path("config/analytics-v1.json").read_text() if text is None else text)
     schema(Path("config/analytics.schema.json")).validate(data)
     rules = data["rules"]

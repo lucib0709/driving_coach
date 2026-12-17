@@ -162,3 +162,7 @@ Issue, affected claim, retry condition, private evidence reference and reviewer
 ```
 
 Keep the filled sheet and traces private, outside Git and CI. Only sanitized aggregates, anonymous evidence IDs, limitations and verdicts belong in execution state.
+
+### 005.1 journal regression protocol
+
+Run the coordinator suite with `./gradlew :core:application:test`. Run `JournalTest` as part of the existing Actions API 26 and 36 connected suites. Each test opens a populated version 1 database from the frozen schema and checks migration before recording synthetic data. Abort after each checkpoint, raw, gap, event and cursor write, retry, close and reopen. Check sequence, identity, counts and missing distance. Damage a middle chunk and verify repeated recovery hides later evidence. Exercise overflow, retention, reserve refusal and a SQLite page ceiling. Replay 6,000 observations in 15 batches within 60 seconds and verify bounded bytes and the recovered count. Transaction aborts and database reopens simulate crash boundaries. Process death, storage pressure during real capture and H5 remain separate device checks.

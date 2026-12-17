@@ -30,7 +30,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 004.2 | NOT_STARTED | H3 | — |
 | 004.3 | NOT_STARTED | H3 H7 | — |
 | 004.4 | NOT_STARTED | H3 | — |
-| 005.1 | NOT_STARTED | H5 | — |
+| 005.1 | IN_PROGRESS | H5 | B47 |
 | 005.2 | NOT_STARTED | none | — |
 | 005.3 | NOT_STARTED | H1 H4 H5 | — |
 | 005.4 | NOT_STARTED | H2 H4 H5 | — |
@@ -380,3 +380,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - Result: all jobs passed. `checks` success, `emulator (36)` success (all 17 instrumented tests), `emulator (26)` success (all 17 instrumented tests, offline gate waived by owner decision, so this run has no offline proof), `build` success, `verify-download` success (APK smoke test on a clean emulator).
 - 002.3 status: hosted-verified on API 36 with the offline gate. Hosted-verified on API 26 without offline proof, per the owner waiver in B41. Field verification and locale-change UI test are still open (see B18–B19 gaps). Not claimed as physical or on-road validation.
+
+## B47 · 005.1 independent trip journal · 2026-12-17
+
+- Owner selected 005.1 on implementation/android-foundation. Implemented the independent storage path with synthetic sources. 003.4 remains open. No live adapter, service, physical H5 or signing claim.
+- Changes cover config/storage-v1 and schema, storage validation, domain TripStore and observation contracts, RecordingSessionCoordinator, Room schema 2 with explicit 1→2 migration, writer, codec, DAO, recovery, startup notices in EN and RO and synthetic tests. See D14 and the journal regression protocol.
+- Agent environment passed `python3 -m unittest discover -s tools` (12), `python3 tools/assets.py analytics`, `./gradlew --offline --dependency-verification strict architectureCheck :core:application:test :app:compileDebugAndroidTestKotlin` across targeted runs. The isolated cache lacked KSP, so these checks used the existing populated agent cache. No owner tooling required.
+- Next gate is the Android push run including JournalTest on both hosted emulators, lint, packaging and downloaded APK verification. API 26 offline proof remains waived under B41. For live capture complete 003.4 and compose the service with the journal factory. Verify real process death and storage pressure per H5. User-driven recovery and new segments belong to the subsequent recording work.

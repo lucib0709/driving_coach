@@ -1,0 +1,225 @@
+package ro.drivingcoach
+
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.EventType
+import ro.drivingcoach.core.domain.GapReason
+import ro.drivingcoach.core.domain.MissingReason
+import ro.drivingcoach.core.domain.Observation
+import ro.drivingcoach.core.domain.Origin
+import ro.drivingcoach.core.domain.Reading
+import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.Signal
+import ro.drivingcoach.core.domain.Telemetry
+import ro.drivingcoach.core.domain.Tick
+import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripRevisions
+import ro.drivingcoach.data.storage.AdapterEntity
+import ro.drivingcoach.data.storage.CheckpointWriter
+import ro.drivingcoach.data.storage.ChunkCodec
+import ro.drivingcoach.data.storage.CoachDatabase
+import ro.drivingcoach.data.storage.RecoveryReader
+import ro.drivingcoach.data.storage.SelectionEntity
+import ro.drivingcoach.data.storage.StoragePolicy
+import ro.drivingcoach.data.storage.VehicleEntity
+import java.time.Instant
+
+// Synthetic fixtures only. Each test upgrades a populated file using the committed v1 schema.
+class JournalTest : SessionClock {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val name = "synthetic-journal-${System.nanoTime()}.db"
+    private lateinit var db: CoachDatabase
+    private lateinit var writer: CheckpointWriter
+    private val config =
+        context.assets
+            .open("config/storage-v1.json")
+            .bufferedReader()
+            .use { it.readText() }
+    private val policy = StoragePolicy.parse(config)
+    private var free = Long.MAX_VALUE
+    private var nanos = 0L
+    private var millis = 100L
+    private val event = DrivingEvent("synthetic", EventType.E01, 0, 1, -3.0, 35.0, 25.0, false, 1)
+
+    override fun elapsed() = Tick(nanos)
+
+    override fun utc(): Instant = Instant.ofEpochMilli(millis)
+
+    @Before
+    fun migrateAndOpen() =
+        runBlocking {
+            val path = "ro.drivingcoach.data.storage.CoachDatabase/1.json"
+            val schema =
+                instrumentation.context.assets
+                    .open(path)
+                    .bufferedReader()
+                    .use { JSONObject(it.readText()) }
+            val tables = schema.getJSONObject("database").getJSONArray("entities")
+            context.openOrCreateDatabase(name, 0, null).use { sql ->
+                for (index in 0 until tables.length()) {
+                    val table = tables.getJSONObject(index)
+
+                    fun create(item: JSONObject) {
+                        sql.execSQL(item.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName")))
+                    }
+                    create(table)
+                    val indices = table.optJSONArray("indices") ?: continue
+                    for (i in 0 until indices.length()) create(indices.getJSONObject(i))
+                }
+                sql.execSQL("INSERT INTO local_driver VALUES ('synthetic',NULL,1,NULL)")
+                sql.version = 1
+            }
+            db = CoachDatabase.open(context, name)
+            val garage = db.garage()
+            assertEquals("synthetic", garage.drivers().single().driverId)
+            garage.upsertVehicle(VehicleEntity("car", "generic-obd2", 7, "a".repeat(64), null, null, null, null, null))
+            garage.upsertAdapter(AdapterEntity("adapter", "synthetic-private", null))
+            garage.writeSelection(SelectionEntity(1, 3, "car", "synthetic", "adapter"))
+            writer = CheckpointWriter(db, policy, this@JournalTest, TripRevisions("rules", "snapshot", "cal", "decoder", "algo")) { free }
+            writer.open("trip", "car", "adapter")
+        }
+
+    @After
+    fun cleanup() {
+        if (::db.isInitialized) db.close()
+        context.deleteDatabase(name)
+    }
+
+    private fun sample(reading: Reading = Reading.Measured(22.5)): Observation {
+        val sent = elapsed()
+        nanos += 10000000
+        return Observation("replay", Telemetry.Sample(elapsed(), Signal.SPEED, Origin.SYNTHETIC, reading), sent, "ecu1", "valid")
+    }
+
+    private suspend fun relaunch() =
+        run {
+            db.close()
+            db = CoachDatabase.open(context, name)
+            RecoveryReader(db, policy) { millis }.recover()
+        }
+
+    @Test
+    fun failedTransactionsRollBackAndRetryOnce() =
+        runBlocking {
+            val rows =
+                listOf(
+                    sample(),
+                    sample(Reading.Missing(MissingReason.TIMEOUT)),
+                    Observation("replay", Telemetry.Gap(elapsed(), GapReason.OUT_OF_ORDER, 2)),
+                )
+            writer.append("trip", rows.first(), listOf(event))
+            rows.drop(1).forEach { writer.append("trip", it) }
+            val dao = db.trips()
+            val sql = db.openHelper.writableDatabase
+            val stages =
+                listOf(
+                    "INSERT ON checkpoint",
+                    "INSERT ON raw_chunk",
+                    "INSERT ON gap",
+                    "INSERT ON event_delta",
+                    "UPDATE ON trip",
+                )
+            for (stage in stages) {
+                sql.execSQL("CREATE TRIGGER abort_write AFTER $stage BEGIN SELECT RAISE(ABORT, 'synthetic'); END")
+                assertTrue(runCatching { writer.checkpoint("trip", elapsed()) }.isFailure)
+                sql.execSQL("DROP TRIGGER abort_write")
+                assertEquals(0L, dao.trip("trip")!!.cursor)
+                assertEquals(0L, dao.rawBytes())
+            }
+            repeat(2) { writer.checkpoint("trip", elapsed()) }
+            val prefix = relaunch().single()
+            assertFalse(prefix.quarantined)
+            assertEquals(3L, prefix.nextSequence)
+            val reopened = db.trips()
+            assertEquals(rows, ChunkCodec.decode(reopened.chunk("trip", 1, 1)!!))
+            val cursor = reopened.checkpoint("trip", 1, 1)!!
+            assertEquals(listOf(1L, 1L, 2L, 1L), listOf(cursor.measured, cursor.missing, cursor.dropped, cursor.eventCount))
+            val trip = reopened.trip("trip")!!
+            assertEquals(1L, trip.cursor)
+            assertEquals(7, trip.profileRevision)
+            assertEquals("adapter", trip.adapterId)
+            assertEquals("snapshot", reopened.segment("trip", 1).capabilities)
+            assertNull(trip.distanceMeters)
+        }
+
+    @Test
+    fun corruptMiddleHidesEntireSuffixAcrossRestarts() =
+        runBlocking {
+            repeat(3) {
+                writer.append("trip", sample(), listOf(event))
+                writer.checkpoint("trip", elapsed())
+            }
+            db.openHelper.writableDatabase.execSQL("UPDATE raw_chunk SET payload=x'00' WHERE batch=2")
+            val prefix = relaunch().single()
+            assertTrue(prefix.quarantined)
+            assertEquals(1L, prefix.nextSequence)
+            assertNull(db.trips().chunk("trip", 1, 2))
+            assertTrue(db.trips().events("trip", 1, 3).isEmpty())
+            assertEquals(prefix, relaunch().single())
+        }
+
+    @Test
+    fun overflowAndExpiryPreserveSummaryAndEventEvidence() =
+        runBlocking {
+            writer.append("trip", sample(), listOf(event))
+            repeat(policy.capacity + 6) { writer.append("trip", sample()) }
+            writer.finish("trip", TripOutcome.COMPLETED)
+            val gap = db.trips().gaps("trip", 1, 1).single()
+            assertEquals(7L, gap.dropped)
+            assertEquals(nanos, gap.untilNanos)
+            assertTrue(relaunch().isEmpty())
+            assertTrue(db.trips().rawBytes() > 0)
+            millis += policy.retentionMillis
+            assertTrue(relaunch().isEmpty())
+            assertEquals(0L, db.trips().rawBytes())
+            assertEquals(policy.capacity.toLong(), db.trips().checkpoint("trip", 1, 1)!!.measured)
+            assertEquals(1, db.trips().events("trip", 1, 1).size)
+        }
+
+    @Test
+    fun sqliteFullCannotAdvanceCursor() =
+        runBlocking {
+            writer.append("trip", sample())
+            writer.checkpoint("trip", elapsed())
+            db.openHelper.writableDatabase.setMaximumSize(4096L)
+            repeat(policy.capacity) { writer.append("trip", sample()) }
+            assertTrue(runCatching { writer.checkpoint("trip", elapsed()) }.isFailure)
+            assertEquals(1L, relaunch().single().nextSequence)
+        }
+
+    @Test
+    fun reserveFailureLeavesOnlyLastDurablePrefix() =
+        runBlocking {
+            writer.append("trip", sample())
+            writer.checkpoint("trip", elapsed())
+            free = policy.reserve
+            writer.append("trip", sample())
+            assertTrue(runCatching { writer.finish("trip", TripOutcome.COMPLETED) }.isFailure)
+            assertEquals("INTERRUPTED", db.trips().trip("trip")!!.outcome)
+            assertEquals(1L, relaunch().single().nextSequence)
+            assertNull(db.trips().trip("trip")!!.distanceMeters)
+        }
+
+    @Test
+    fun minuteOfSyntheticReplayAt100HzFitsRealtimeAndBudget() =
+        runBlocking {
+            val started = System.nanoTime()
+            repeat(15) {
+                repeat(400) { writer.append("trip", sample()) }
+                writer.checkpoint("trip", elapsed())
+            }
+            assertTrue(System.nanoTime() - started < nanos)
+            assertTrue(db.trips().rawBytes() in 1..policy.rawBudget)
+            assertEquals(6000L, relaunch().single().nextSequence)
+        }
+}

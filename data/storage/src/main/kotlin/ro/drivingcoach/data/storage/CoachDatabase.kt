@@ -1,18 +1,33 @@
 package ro.drivingcoach.data.storage
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-// Version 1 is the first schema. No destructive fallback is configured. Future versions need explicit migrations.
 @Database(
-    entities = [VehicleEntity::class, DriverEntity::class, AdapterEntity::class, SelectionEntity::class, SelectionRevisionEntity::class],
-    version = 1,
+    entities = [
+        VehicleEntity::class,
+        DriverEntity::class,
+        AdapterEntity::class,
+        SelectionEntity::class,
+        SelectionRevisionEntity::class,
+        TripEntity::class,
+        SegmentEntity::class,
+        CheckpointEntity::class,
+        ChunkEntity::class,
+        GapEntity::class,
+        EventEntity::class,
+    ],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class CoachDatabase : RoomDatabase() {
     abstract fun garage(): GarageDao
+
+    abstract fun trips(): TripDao
 
     companion object {
         const val FILE_NAME = "coach.db"

@@ -25,4 +25,6 @@
     <string name="system">După setarea telefonului</string>
     <string name="light">Luminos</string>
     <string name="dark">Întunecat</string>
+    <string name="journal_interrupted">O călătorie a fost întreruptă. Sunt disponibile doar datele verificate. Înregistrarea s-a oprit.</string>
+    <string name="journal_unavailable">Stocarea călătoriilor nu este disponibilă. Înregistrarea nu poate începe.</string>
 </resources>

@@ -7,11 +7,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.IdSource
+import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.Telemetry
@@ -47,7 +48,7 @@ class RecordingSessionCoordinator(
     private val clock: SessionClock,
     private val ids: IdSource,
     private val scope: CoroutineScope,
-    private val checkpointIntervalMillis: Long = 5_000,
+    private val checkpointIntervalMillis: Long = store.checkpointIntervalMillis,
 ) {
     init {
         require(checkpointIntervalMillis in 1_000..5_000)
@@ -78,6 +79,9 @@ class RecordingSessionCoordinator(
             active?.let { return@withLock StartResult.Started(it.tripId) }
             if (!lease.isCurrent()) return@withLock StartResult.Rejected("lease is not current")
             if (sources.isEmpty()) return@withLock StartResult.Rejected("no sources")
+            if (sources.distinctBy { it.name }.size != sources.size || sources.any { !it.name.matches(Regex("[a-zA-Z0-9_-]{1,32}")) }) {
+                return@withLock StartResult.Rejected("invalid source aliases")
+            }
             val tripId = ids.next()
             try {
                 store.open(tripId, vehicleId, adapterId)
@@ -107,7 +111,20 @@ class RecordingSessionCoordinator(
         source: NamedSource,
     ) {
         try {
-            source.samples.collect { }
+            source.samples.collect observation@{ sample ->
+                lock.withLock {
+                    if (active !== session) return@observation
+                    if (!session.lease.isCurrent()) {
+                        finishLocked(session, TripOutcome.INTERRUPTED, "lease expired")
+                    } else {
+                        try {
+                            store.append(session.tripId, Observation(source.name, sample))
+                        } catch (failure: Exception) {
+                            finishLocked(session, TripOutcome.INTERRUPTED, "journal append failed")
+                        }
+                    }
+                }
+            }
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: Exception) {
@@ -116,6 +133,17 @@ class RecordingSessionCoordinator(
         lock.withLock {
             if (active !== session) return@withLock
             session.live.remove(source.name)
+            val at = clock.elapsed()
+            try {
+                store.append(session.tripId, Observation(source.name, Telemetry.Gap(at, GapReason.DISCONNECTED, 0)))
+                store.checkpoint(session.tripId, at)
+                session.lastCheckpoint = at
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                finishLocked(session, TripOutcome.INTERRUPTED, "checkpoint write failed")
+                return@withLock
+            }
             if (session.live.isEmpty()) {
                 finishLocked(session, TripOutcome.INTERRUPTED, "all sources lost")
             } else {
@@ -131,6 +159,10 @@ class RecordingSessionCoordinator(
                 lock.withLock {
                     if (active !== session) return
                     try {
+                        if (!session.lease.isCurrent()) {
+                            finishLocked(session, TripOutcome.INTERRUPTED, "lease expired")
+                            return
+                        }
                         val at = clock.elapsed()
                         store.checkpoint(session.tripId, at)
                         session.lastCheckpoint = at

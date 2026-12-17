@@ -21,6 +21,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.designsystem.CoachTheme
 import ro.drivingcoach.core.designsystem.Panel
@@ -55,6 +57,16 @@ private enum class Tab(
 
 @Composable
 fun CoachApp(graph: AppGraph) {
+    var journalMessage by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(graph) {
+        try {
+            if (graph.recoverJournal().isNotEmpty()) journalMessage = R.string.journal_interrupted
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            journalMessage = R.string.journal_unavailable
+        }
+    }
     var intro by rememberSaveable { mutableStateOf(true) }
     var tab by rememberSaveable { mutableStateOf(Tab.GARAGE) }
     var demo by rememberSaveable { mutableStateOf(false) }
@@ -67,6 +79,7 @@ fun CoachApp(graph: AppGraph) {
             if (demo) demo = false else tab = Tab.GARAGE
         }
         Scaffold(
+            topBar = { journalMessage?.let { Text(stringResource(it), Modifier.padding(24.dp)) } },
             bottomBar = {
                 if (!intro && !demo) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
