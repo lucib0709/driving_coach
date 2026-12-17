@@ -303,3 +303,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - `checks` passed. API 26 passed all 17 instrumented tests, after the offline gate passed on that image. This is the first full pass there.
 - API 36: 16 of 17 passed. The last failure was the nickname check: the card's text is merged with its other lines, so the exact match for "Car B" never matched. Changed to a substring match.
+
+## B34 · 002.3 hosted run 49953695925 · 2026-12-17
+
+- `checks` passed. API 36 failed only `editingOneVehicleLeavesTheOtherUnchanged`: the test wrongly assumed the sorted-ID second vehicle was "Car B". Replaced with an order-independent check: exactly one original nickname remains, and the edited one shows "!".
+- API 26 failed the offline gate again (`Active default network: 101`).

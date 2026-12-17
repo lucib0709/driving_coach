@@ -137,9 +137,10 @@ class GarageUiTest {
         val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
         assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
         scrollToTop()
-        // The untouched vehicle must still exist with its own nickname. Existence is enough here; display depends on layout.
-        assertTrue("second vehicle missing: ${snapshot()}", exists(hasTestTag("owned-$second")))
-        assertTrue("second vehicle nickname changed: ${snapshot()}", exists(hasText("Car B", substring = true)))
+        // The vehicle that was not edited keeps its original nickname. IDs are sorted, so either "Car A" or "Car B" was edited.
+        assertTrue("edited vehicle missing: ${snapshot()}", exists(hasText("!", substring = true)))
+        val untouched = listOf("Car A", "Car B").count { exists(hasText(it, substring = true)) }
+        assertEquals("untouched nickname lost: ${snapshot()}", 1, untouched)
     }
 
     private fun save(
