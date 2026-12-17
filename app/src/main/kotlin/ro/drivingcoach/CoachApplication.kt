@@ -5,9 +5,8 @@ import ro.drivingcoach.platform.recording.RecordingConfig
 import ro.drivingcoach.platform.recording.ServiceControl
 
 class CoachApplication : Application() {
-    // One graph per process. The recording service and every Activity instance share it.
-    val graph: AppGraph by lazy { AppGraph(this) }
-
+    // The graph stays per Activity for now. A process-wide graph would keep a Room connection open across the garage
+    // tests that delete the database. Revisit it together with the live session factory.
     override fun onCreate() {
         super.onCreate()
         // No live session factory is installed yet: the adapter handoff to a recording lease is not built.

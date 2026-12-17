@@ -440,9 +440,15 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 ## B55 · 005.3 foreground recording service · 2026-12-17
 
-- New modules `:platform:recording` (service, notification, wake watchdog, launch checks, `ServiceControl`) and `:feature:trip` (`TripScreen`), plus `StatusBanner` in the design system and `config/recording-v1.json` with its schema and validator. App changes: `CoachApplication` (one graph per process), `TripHost` (permission launchers), Trip tab. Decision recorded as D16.
+- New modules `:platform:recording` (service, notification, wake watchdog, launch checks, `ServiceControl`) and `:feature:trip` (`TripScreen`), plus `StatusBanner` in the design system and `config/recording-v1.json` with its schema and validator. App changes: `CoachApplication` (installs the recording config only), `TripHost` (permission launchers), Trip tab. Decision recorded as D16.
 - `RecordingControl` gained `interrupt(reason)` so platform destruction closes a trip as interrupted. The coordinator implements it.
 - Offline audit now lists exact permissions (6) and exact services. It caught Room's own private service in the merged manifest, which is now an explicit entry. Policy tests cover WAKE_LOCK, boot receivers, location service types, unknown or exported services and intent filters. Locale parity is now tested for the new modules.
 - JVM tests: wake watchdog (disabled, renew window, unhealthy owner, expiry, refused lock, repeat stop), launch permission matrix for API 26 to 36, coordinator `interrupt`. Instrumentation `RecordingServiceTest` (synthetic streams, in-memory store): capture through recreation and a stopped UI, one trip and one poller on repeated start, notification Stop and a stale Stop, refusal when not parked or not ready, factory failure and rejection, source failure, and platform stop.
 - Local gate: `ktlintCheck architectureCheck validateProfiles validateAnalytics test replayTest :app:compileDebugAndroidTestKotlin :app:lintDebug` and `verifyOfflineApk verifyBundledAssets` on both APKs passed with strict verification. Hosted result is in the next entry.
 - Not done: live adapter handoff, so no real recording can start. The wake lock ships disabled. No distance or event detail while recording. Screen-off and app-switch behavior on a real phone, battery cost and OEM survival are unverified (H1, H4, H5).
+
+## B56 · 005.3 hosted run 50067185942 · 2026-12-17
+
+- Run 50067185942 on `da81c41`: `checks` passed. All 33 instrumented tests ran on both emulators. The seven new `RecordingServiceTest` tests passed on API 26 and API 36. Seven garage and smoke UI tests failed on both, each timing out on the "Add a vehicle" heading. `build` and `verify-download` were skipped.
+- Cause: this change made the app graph a process-wide singleton through `CoachApplication`. Its Room connection stayed open while the garage tests delete the database file before each test, so earlier vehicles lingered and pushed the heading below the fold.
+- Fix: the graph is per Activity again, as before. `CoachApplication` only installs the recording config. A process-wide graph returns together with the live session factory.
