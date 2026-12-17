@@ -45,9 +45,18 @@ timeout 20 adb shell svc wifi disable || echo "svc wifi disable unavailable on t
 # Some images expose the Wi-Fi shell command instead of svc. Best-effort only; the gate below still decides.
 timeout 20 adb shell cmd wifi set-wifi-enabled disabled || true
 timeout 20 adb shell svc data disable || echo "svc data disable unavailable on this image"
+# Owner-authorized waiver: API 26 images keep Wi-Fi connected under every available shell command,
+# so the ConnectivityService gate cannot pass there. API 26 runs still execute the full instrumented
+# suite, but they carry NO offline proof. API 36 remains gated.
+if [[ "$1" == "26" ]]; then
+    echo "WARNING: offline gate waived for API 26 by owner decision. This run has no offline proof."
+    network_gate_skipped=1
+else
+    network_gate_skipped=0
+fi
 deadline=$((SECONDS + 90))
 next_disable=$SECONDS
-while true; do
+while (( network_gate_skipped == 0 )); do
     # Re-issue the best-effort disables while waiting: radios can come back after the first attempt.
     if (( SECONDS >= next_disable )); then
         timeout 20 adb shell cmd wifi set-wifi-enabled disabled || true

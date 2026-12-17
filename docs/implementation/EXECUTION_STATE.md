@@ -343,3 +343,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - API 36 passed all tests on the current code. API 26 fails at the offline gate before any test runs, so `build` and `verify-download` are skipped.
 - Decision needed from the owner: the offline proof on API 26 needs a working way to disable Wi-Fi on that image, or an explicit decision to change the gate for that API level. Weakening the gate to make CI pass was not done, per the project rules.
 - 002.3 status: verified on API 36 (all 17 instrumented tests on the current code). Not verified on API 26 for the current code.
+
+## B41 · 002.3 owner waiver for the API 26 offline gate · 2026-12-17
+
+- Owner decision: continue without offline proof on API 26. `tools/emulator.sh` now skips the ConnectivityService offline gate only when the API level is 26. It prints a warning that the run has no offline proof. API 26 still runs the full instrumented suite.
+- API 36 keeps the offline gate unchanged. The `build` job's offline APK rebuild and `verifyOfflineApk` audit are unchanged.
+- Consequence: the API 26 job proves the UI and tests, not offline behaviour. Offline proof for 002.3 exists only on API 36.
+- Hosted result for this commit: pending the CI run that follows this entry.
