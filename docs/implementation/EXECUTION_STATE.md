@@ -452,3 +452,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Run 50067185942 on `da81c41`: `checks` passed. All 33 instrumented tests ran on both emulators. The seven new `RecordingServiceTest` tests passed on API 26 and API 36. Seven garage and smoke UI tests failed on both, each timing out on the "Add a vehicle" heading. `build` and `verify-download` were skipped.
 - Cause: this change made the app graph a process-wide singleton through `CoachApplication`. Its Room connection stayed open while the garage tests delete the database file before each test, so earlier vehicles lingered and pushed the heading below the fold.
 - Fix: the graph is per Activity again, as before. `CoachApplication` only installs the recording config. A process-wide graph returns together with the live session factory.
+
+## B57 · 005.3 hosted software gate · 2026-12-17
+
+- [Android run 50069937804](https://github.com/lucib0709/driving_coach/actions/runs/50069937804) on `ac801d5` passed all jobs: `checks`, `emulator (36)` and `emulator (26)` with 33 of 33 instrumented tests each (API 26 offline gate waived per B41), `build` and `verify-download`. [Debug 0.1.0 ZIP](https://github.com/lucib0709/driving_coach/actions/runs/50069937804/artifacts/17125234376).
+- 005.3 is SOFTWARE_READY for the service host, notification, launch checks, wake watchdog and Trip screen, verified with synthetic streams and an in-memory store. Live recording cannot start in this build because no session factory is installed. Physical H1, H4 and H5 are pending, so screen-off, app-switch, OEM survival, battery and wake-lock need are not claimed. Next: 005.4 same-vehicle reconnect, which also needs the adapter handoff.
