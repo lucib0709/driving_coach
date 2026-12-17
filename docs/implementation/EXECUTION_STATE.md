@@ -369,3 +369,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Run 49995406176 on `220f886`: `checks` failed all three configuration attempts on the KSP plugin-resolution error. The retry window was about one minute, which was too short for this outage.
 - API 26 ran all 17 tests. The only failure was `SmokeTest.catalogAndNavigationSurviveRecreation`, which timed out after 10 s waiting for the "Add a vehicle" heading on the slower emulator. API 36 passed all 17.
 - Fix: the smoke-test wait is 30 s, matching the garage tests. The prepare retry is four attempts with a 60 s pause (about four minutes in total), and each attempt is capped at 10 minutes.
+
+## B45 · 002.3 hosted run 49996523412 · 2026-12-17
+
+- Run 49996523412 on `495f18f`: `checks` passed and API 36 passed all 17 tests. API 26 ran 16 of 17 tests and failed `SmokeTest.catalogAndNavigationSurviveRecreation` after 30 s. The "Add a vehicle" heading never appeared, even with the longer wait.
+- Diagnosis: `SmokeTest` did not clear the database. Garage tests run earlier can leave vehicles behind. The catalog heading sits after the owned vehicles, so it falls below the fold and is not composed. The API 36 run likely ran this test first, on an empty database.
+- Fix: `SmokeTest` now uses the same per-test database reset as `GarageUiTest`. Local `:app:compileDebugAndroidTestKotlin` passes offline. The hosted result for this change is in the next entry.

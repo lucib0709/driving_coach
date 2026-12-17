@@ -7,11 +7,30 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 
 class SmokeTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val compose = createAndroidComposeRule<MainActivity>()
+
+    // Each test starts from an empty garage. Leftover vehicles push the catalog heading below the fold.
+    @get:Rule
+    val chain: RuleChain =
+        RuleChain
+            .outerRule(
+                TestRule { base, _ ->
+                    object : Statement() {
+                        override fun evaluate() {
+                            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase("coach.db")
+                            base.evaluate()
+                        }
+                    }
+                },
+            ).around(compose)
 
     @Test
     fun catalogAndNavigationSurviveRecreation() {
