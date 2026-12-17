@@ -157,6 +157,7 @@ class JournalTest : SessionClock {
         runBlocking {
             repeat(3) {
                 writer.append("trip", sample(), listOf(event))
+                if (it > 0) writer.append("trip", Observation("replay", Telemetry.Gap(elapsed(), GapReason.OUT_OF_ORDER, 1)))
                 writer.checkpoint("trip", elapsed())
             }
             db.openHelper.writableDatabase.execSQL("UPDATE raw_chunk SET payload=x'00' WHERE batch=2")
@@ -165,6 +166,7 @@ class JournalTest : SessionClock {
             assertEquals(1L, prefix.nextSequence)
             assertNull(db.trips().chunk("trip", 1, 2))
             assertTrue(db.trips().events("trip", 1, 3).isEmpty())
+            assertTrue(db.trips().gaps("trip", 1, 3).isEmpty())
             assertEquals(prefix, relaunch().single())
         }
 

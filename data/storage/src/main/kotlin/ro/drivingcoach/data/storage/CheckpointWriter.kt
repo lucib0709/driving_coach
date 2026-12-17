@@ -92,9 +92,10 @@ class CheckpointWriter(
             check(accepting == tripId)
             if (queue.observations.size >= policy.capacity || queue.events.size + events.size > policy.capacity || queue.overflow > 0) {
                 val tick = observation.telemetry.at.nanos
-                if (queue.overflow == 0L) queue.firstLoss = tick
+                queue.firstLoss = if (queue.overflow == 0L) tick else minOf(queue.firstLoss, tick)
                 queue.lastLoss = maxOf(tick, queue.lastLoss)
-                queue.overflow = Math.addExact(queue.overflow, (observation.telemetry as? Telemetry.Gap)?.dropped ?: 1L)
+                val lostRecords = (observation.telemetry as? Telemetry.Gap)?.dropped?.coerceAtLeast(1L) ?: 1L
+                queue.overflow = Math.addExact(queue.overflow, lostRecords)
             } else {
                 queue.observations.add(observation)
                 queue.events.addAll(events)

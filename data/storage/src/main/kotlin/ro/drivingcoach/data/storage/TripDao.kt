@@ -54,8 +54,8 @@ interface TripDao {
     ): ChunkEntity?
 
     @Query(
-        "SELECT * FROM gap WHERE tripId=:id AND segment=:segment AND batch=:batch ORDER BY position " +
-            "AND :batch <= (SELECT cursor FROM trip WHERE tripId=:id AND segment=:segment)",
+        "SELECT * FROM gap WHERE tripId=:id AND segment=:segment AND batch=:batch " +
+            "AND :batch <= (SELECT cursor FROM trip WHERE tripId=:id AND segment=:segment) ORDER BY position",
     )
     suspend fun gaps(
         id: String,
@@ -64,8 +64,8 @@ interface TripDao {
     ): List<GapEntity>
 
     @Query(
-        "SELECT * FROM event_delta WHERE tripId=:id AND segment=:segment AND batch=:batch ORDER BY position " +
-            "AND :batch <= (SELECT cursor FROM trip WHERE tripId=:id AND segment=:segment)",
+        "SELECT * FROM event_delta WHERE tripId=:id AND segment=:segment AND batch=:batch " +
+            "AND :batch <= (SELECT cursor FROM trip WHERE tripId=:id AND segment=:segment) ORDER BY position",
     )
     suspend fun events(
         id: String,
