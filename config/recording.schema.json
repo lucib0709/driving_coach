@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "wake", "heartbeatMaxAgeMillis", "refreshMillis"],
+  "properties": {
+    "version": {"const": 1},
+    "wake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "timeoutMillis", "renewAfterMillis", "tickMillis"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "timeoutMillis": {"type": "integer", "minimum": 10000, "maximum": 120000},
+        "renewAfterMillis": {"type": "integer", "minimum": 5000, "maximum": 110000},
+        "tickMillis": {"type": "integer", "minimum": 1000, "maximum": 15000}
+      }
+    },
+    "heartbeatMaxAgeMillis": {"type": "integer", "minimum": 5000, "maximum": 60000},
+    "refreshMillis": {"type": "integer", "minimum": 1000, "maximum": 30000}
+  }
+}

@@ -87,8 +87,19 @@ def connection(polling=None):
             and set(row) <= set("0123456789ABCDEF ") for row in fixture["replies"]), "Invalid synthetic fixture")
 
 
+def recording(text=None):
+    data = read_json(Path("config/recording-v1.json").read_text() if text is None else text)
+    schema(Path("config/recording.schema.json")).validate(data)
+    wake = data["wake"]
+    # The lock must always expire on its own, and renewal must leave time to run before expiry.
+    require(wake["renewAfterMillis"] + wake["tickMillis"] < wake["timeoutMillis"], "Wake renewal window")
+    require(data["heartbeatMaxAgeMillis"] >= 2 * 5000, "Heartbeat shorter than two checkpoints")
+    print(f"Validated recording {data['version']}")
+
+
 def analytics(text=None):
     connection()
+    recording()
     schema(Path("config/storage.schema.json")).validate(read_json(Path("config/storage-v1.json").read_text()))
     data = read_json(Path("config/analytics-v1.json").read_text() if text is None else text)
     schema(Path("config/analytics.schema.json")).validate(data)

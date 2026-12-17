@@ -120,3 +120,15 @@ Keep one process-wide live SessionArbiter. Check lease object identity, cancella
 Confirm the vehicle manually on every connection. A separate unchecked option permits reading one VIN and enrolling a vehicle-specific Android Keystore HMAC on first successful use. Only the keyed fingerprint is kept in private backup-excluded preferences. Missing or unsupported responses leave identity manual. Mismatches terminate setup without overwriting the fingerprint. Return to the garage and confirm the correct vehicle while parked. Adapter binding and selection revision change in one Room transaction conditional on the original selection. Setup capabilities belong to that selection and expire with the session. Durable capability history for the complete registry is still part of 003.3.
 
 Demo sessions use an independent arbiter and a bundled synthetic byte fixture. They pass through the same bounded exchange, read policy, scheduler and decoder. They never enumerate devices, bind an adapter, enroll an identity or save a trip.
+
+## D16 · Foreground recording service · 2026-12-17
+
+The service in `:platform:recording` owns the coordinator scope. The UI reads status and requests start or stop through `ServiceControl`, and never touches capture. The service is not sticky, exported or started by boot. Start is accepted only from a visible parked action and a one-time in-process token. The service promotes before any other work and publishes no recording state until the coordinator has opened a durable trip. A promotion failure, rejection or factory error leaves the status Idle and reports a typed denial.
+
+Exit paths all end in one teardown: stop, source or writer failure, rejection, and platform destruction. A platform stop or `onDestroy` calls `interrupt`, so the trip is closed as interrupted, never completed, and the status falls back to Interrupted. Process death is handled by launch reconciliation, not by `onDestroy`. A swipe from Recents keeps capture running, because the notification Stop action and the screen remain available.
+
+The notification is private, shows only elapsed time and active source count, and carries one immutable explicit Stop action. A stale Stop action with no owner only stops the service.
+
+D04 permissions declared: FOREGROUND_SERVICE, FOREGROUND_SERVICE_CONNECTED_DEVICE and POST_NOTIFICATIONS. POST_NOTIFICATIONS denial never blocks capture. WAKE_LOCK is not declared. The timed partial lock watchdog (60 s, renewed at 45 s only for a healthy owner with a fresh checkpoint) is implemented behind `wake.enabled=false` and a refused lock disables itself. Enabling it needs H4 evidence and a permission change that the offline audit will force into this record. The audit now lists exact permissions and exact services.
+
+Live recording from a real adapter is not wired. The OBD session still runs on a setup lease and no handoff to a recording lease exists. The app installs no session factory, so start is refused with NOT_READY and the Trip tab says recording is unavailable. All service behavior is verified with synthetic streams and an in-memory store. Revisit with the handoff task and H1/H2.

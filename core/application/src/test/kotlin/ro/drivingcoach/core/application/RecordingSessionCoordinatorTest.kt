@@ -384,4 +384,20 @@ class RecordingSessionCoordinatorTest {
             assertEquals(1, recovered)
             assertNull((fresh.status.value as? RecordingStatus.Recording))
         }
+
+    @Test
+    fun platformInterruptEndsAsInterruptedNotCompletedAndIsIdempotent() =
+        runTest {
+            val store = FakeStore()
+            val lease = FakeLease()
+            val coordinator = coordinator(backgroundScope, store)
+            coordinator.interrupt("nothing running")
+            coordinator.start("car", "adapter", lease, listOf(NamedSource("gps", neverEnding)))
+            coordinator.interrupt("service destroyed")
+            coordinator.interrupt("service destroyed")
+            coordinator.stop()
+            assertEquals(listOf("trip-1" to TripOutcome.INTERRUPTED), store.finishes)
+            assertEquals(RecordingStatus.Interrupted("trip-1", "service destroyed"), coordinator.status.value)
+            assertEquals(1, lease.releases)
+        }
 }

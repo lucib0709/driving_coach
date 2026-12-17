@@ -33,3 +33,5 @@ include(":core:domain", ":core:application", ":core:analytics", ":core:designsys
 include(":data:vehiclecatalog", ":data:obd", ":data:storage", ":test:replay")
 include(":feature:garage")
 include(":feature:connection")
+include(":feature:trip")
+include(":platform:recording")

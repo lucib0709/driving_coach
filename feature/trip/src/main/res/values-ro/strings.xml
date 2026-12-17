@@ -1,0 +1,31 @@
+<resources>
+    <string name="title">Cursă</string>
+    <string name="unavailable">Înregistrarea nu este disponibilă încă în această versiune. Preluarea sesiunii adaptorului este în verificare. Nu se înregistrează nimic.</string>
+    <string name="idle_intro">Înregistrarea rulează într-o notificare, ca să poată continua cu ecranul stins. Pornește-o doar cât ești parcat.</string>
+    <string name="parked">Sunt parcat și pot porni.</string>
+    <string name="start">Pornește înregistrarea</string>
+    <string name="starting">Pornire…</string>
+    <string name="recording">Se înregistrează</string>
+    <string name="elapsed">Scurs %1$s</string>
+    <string name="sources">%1$d din %2$d surse active</string>
+    <string name="source_line">%1$s · %2$s · %3$d eșantioane · %4$d goluri</string>
+    <string name="source_live">activă</string>
+    <string name="source_lost">pierdută</string>
+    <string name="degraded">Unele surse s-au pierdut. Acoperirea este redusă, iar golurile sunt marcate.</string>
+    <string name="device_battery">Bateria este scăzută. Înregistrarea se poate opri mai devreme.</string>
+    <string name="device_thermal">Telefonul este fierbinte. Înregistrarea poate fi limitată.</string>
+    <string name="checkpoint_late">Salvarea este întârziată. Oprește și verifică spațiul dacă persistă.</string>
+    <string name="stop">Oprește înregistrarea</string>
+    <string name="drain_hint">Scoate sau oprește adaptorul când termini. Continuă să consume energie de la mașină.</string>
+    <string name="completed">Cursă salvată</string>
+    <string name="interrupted">Cursă întreruptă. Partea salvată este păstrată, iar partea pierdută este marcată ca necunoscută.</string>
+    <string name="dismiss">Gata</string>
+    <string name="need_parked">Confirmă că mașina este parcată înainte de pornire.</string>
+    <string name="need_bluetooth">Este nevoie de acces la dispozitive din apropiere pentru a citi adaptorul. Permite-l, apoi pornește din nou.</string>
+    <string name="allow_bluetooth">Permite dispozitive din apropiere</string>
+    <string name="not_started">Înregistrarea nu a putut porni. Nu s-a înregistrat nimic.</string>
+    <string name="promotion_failed">Android nu a permis pornirea înregistrării. Ține aplicația deschisă și încearcă din nou. Nu s-a înregistrat nimic.</string>
+    <string name="notifications_off">Notificările sunt oprite. Înregistrarea rulează, dar nu vei vedea notificarea. Deschide acest ecran pentru a o opri.</string>
+    <string name="allow_notifications">Permite notificările</string>
+    <string name="app_settings">Permisiuni aplicație</string>
+</resources>

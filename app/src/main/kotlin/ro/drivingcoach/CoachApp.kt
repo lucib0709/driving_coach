@@ -123,19 +123,16 @@ fun CoachApp(graph: AppGraph) {
                         val car = current.vehicles.singleOrNull { it.id == current.selection.vehicleId } ?: return@GarageScreen
                         if (garage.adapterSetupReady()) connecting = current.selection to (car.nickname ?: car.catalogId)
                     }
+                tab == Tab.TRIP -> TripHost(area)
                 else ->
                     LazyColumn(area, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         item { Heading(stringResource(tab.title)) }
                         item {
                             Panel {
                                 when (tab) {
-                                    Tab.TRIP -> {
-                                        Text(stringResource(R.string.no_recorder))
-                                        OutlinedButton(onClick = { demo = true }) { Text(stringResource(R.string.demo)) }
-                                    }
                                     Tab.HISTORY -> Text(stringResource(R.string.no_history))
                                     Tab.SETTINGS -> ThemePicker(theme) { theme = it }
-                                    Tab.GARAGE -> Unit
+                                    Tab.GARAGE, Tab.TRIP -> Unit
                                 }
                             }
                         }

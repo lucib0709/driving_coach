@@ -20,13 +20,38 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+ALLOWED_PERMISSIONS = {
+    "android.permission.BLUETOOTH",
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+    "android.permission.POST_NOTIFICATIONS",
+}
+
+
+# Every service in the merged manifest must be listed here with its exact foreground type. None means no type.
+KNOWN_SERVICES = {
+    "ro.drivingcoach.platform.recording.RecordingForegroundService": "connectedDevice",
+    "androidx.room.MultiInstanceInvalidationService": None,
+}
+
+
+def verify_service(component):
+    # Services are private, unfiltered and never started by the system at boot. The recorder is typed for the adapter only.
+    name = component.get(ANDROID + "name")
+    require(name in KNOWN_SERVICES, f"Unexpected service {name}")
+    require(component.get(ANDROID + "exported") == "false", f"Service {name} must not be exported")
+    require(component.get(ANDROID + "foregroundServiceType") == KNOWN_SERVICES[name], f"Unexpected service type for {name}")
+    require(component.find("intent-filter") is None, f"Service {name} must not declare intent filters")
+
+
 def verify_manifest(root, package):
     require(root.get("package") == package, "Wrong application ID")
     for item in root:
         if item.tag.startswith("uses-permission"):
             name = item.get(ANDROID + "name")
-            require(name in {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "android.permission.BLUETOOTH",
-                             "android.permission.BLUETOOTH_CONNECT"}, f"Unexpected permission {name}")
+            require(name in ALLOWED_PERMISSIONS | {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"},
+                    f"Unexpected permission {name}")
             if name == "android.permission.BLUETOOTH":
                 require(item.get(ANDROID + "maxSdkVersion") == "30", "Unbounded legacy Bluetooth")
     app = root.find("application")
@@ -35,6 +60,10 @@ def verify_manifest(root, package):
     for key in ["fullBackupContent", "dataExtractionRules"]:
         require(app.get(ANDROID + key), key)
     for component in app:
+        if component.tag == "service":
+            verify_service(component)
+        require(component.tag != "receiver" or "BOOT_COMPLETED" not in ET.tostring(component, encoding="unicode"),
+                "Boot receiver")
         if component.get(ANDROID + "exported") == "true":
             name = component.get(ANDROID + "name")
             if name == "androidx.profileinstaller.ProfileInstallReceiver":
@@ -53,9 +82,8 @@ def check_apk(variant, apk):
     require("android.permission.INTERNET" not in tree, "Network permission")
     require(re.search(r":allowBackup\([^)]+\)=false", tree), "Backup allowed")
     require(re.search(r":usesCleartextTraffic\([^)]+\)=false", tree), "Cleartext enabled")
-    require(tree.count("E: uses-permission") == 3, "Unexpected APK permissions")
-    for permission in ["android.permission.BLUETOOTH", "android.permission.BLUETOOTH_CONNECT",
-                       package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]:
+    require(tree.count("E: uses-permission") == 6, "Unexpected APK permissions")
+    for permission in sorted(ALLOWED_PERMISSIONS) + [package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]:
         require(f'="{permission}"' in tree, "Missing expected permission")
     with ZipFile(apk) as archive:
         for path in archive.namelist():

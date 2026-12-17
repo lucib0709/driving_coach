@@ -22,7 +22,6 @@
     <string name="chosen">Selected · Signals unverified</string>
     <string name="unverified">Signals unverified</string>
     <string name="no_history">No trips yet. Sample trips stay out of your history.</string>
-    <string name="no_recorder">Trip recording is unavailable in this preview.</string>
     <string name="theme">Appearance for this session</string>
     <string name="system">Use device setting</string>
     <string name="light">Light</string>

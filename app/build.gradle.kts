@@ -47,6 +47,8 @@ dependencies {
     implementation(project(":data:storage"))
     implementation(project(":feature:garage"))
     implementation(project(":feature:connection"))
+    implementation(project(":feature:trip"))
+    implementation(project(":platform:recording"))
     implementation(project(":data:obd"))
     implementation(platform(libs.compose.bom))
     implementation(libs.activity)

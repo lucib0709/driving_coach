@@ -70,9 +70,53 @@ class OfflineTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "allowBackup"):
             verify_manifest(self.root, "ro.drivingcoach")
 
-    def test_exported_service(self):
+    def test_exported_or_unknown_service(self):
         ET.SubElement(self.root.find("application"), "service", {ANDROID + "exported": "true"})
-        with self.assertRaisesRegex(ValueError, "Unexpected exported"):
+        with self.assertRaisesRegex(ValueError, "Unexpected service"):
+            verify_manifest(self.root, "ro.drivingcoach")
+        self.root.find("application").remove(self.root.find("application").findall("service")[-1])
+        self.service(exported="true")
+        with self.assertRaisesRegex(ValueError, "must not be exported"):
+            verify_manifest(self.root, "ro.drivingcoach")
+
+    def service(self, **attributes):
+        values = {"name": "ro.drivingcoach.platform.recording.RecordingForegroundService", "exported": "false",
+                  "foregroundServiceType": "connectedDevice", **attributes}
+        return ET.SubElement(self.root.find("application"), "service",
+                             {ANDROID + k: v for k, v in values.items() if v is not None})
+
+    def test_recorder_service_is_private_typed_and_unfiltered(self):
+        valid = self.service()
+        library = self.service(name="androidx.room.MultiInstanceInvalidationService", foregroundServiceType=None)
+        verify_manifest(self.root, "ro.drivingcoach")
+        self.root.find("application").remove(valid)
+        self.root.find("application").remove(library)
+        for attributes in [{"foregroundServiceType": "location"}, {"foregroundServiceType": "connectedDevice|location"},
+                           {"exported": "true"}, {"name": "ro.drivingcoach.Other"},
+                           {"name": "androidx.room.MultiInstanceInvalidationService"},
+                           {"foregroundServiceType": None}]:
+            item = self.service(**attributes)
+            with self.subTest(attributes=attributes), self.assertRaises(ValueError):
+                verify_manifest(self.root, "ro.drivingcoach")
+            self.root.find("application").remove(item)
+        item = self.service()
+        ET.SubElement(item, "intent-filter")
+        with self.assertRaisesRegex(ValueError, "intent filters"):
+            verify_manifest(self.root, "ro.drivingcoach")
+
+    def test_background_privileges_stay_out_until_a_gate_justifies_them(self):
+        for name in ("WAKE_LOCK", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE_LOCATION", "ACCESS_BACKGROUND_LOCATION",
+                     "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "SCHEDULE_EXACT_ALARM", "INTERNET"):
+            item = ET.SubElement(self.root, "uses-permission", {ANDROID + "name": "android.permission." + name})
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Unexpected permission"):
+                verify_manifest(self.root, "ro.drivingcoach")
+            self.root.remove(item)
+
+    def test_boot_receiver(self):
+        receiver = ET.SubElement(self.root.find("application"), "receiver", {ANDROID + "exported": "false"})
+        ET.SubElement(ET.SubElement(receiver, "intent-filter"), "action",
+                      {ANDROID + "name": "android.intent.action.BOOT_COMPLETED"})
+        with self.assertRaisesRegex(ValueError, "Boot receiver"):
             verify_manifest(self.root, "ro.drivingcoach")
 
 class ResourceTest(unittest.TestCase):
@@ -83,6 +127,16 @@ class ResourceTest(unittest.TestCase):
                     if node.get("translatable") != "false" and (node.text or "").strip()}
 
         self.assertEqual(keys("values"), keys("values-ro"))
+
+    def test_romanian_covers_every_module_string(self):
+        for module in ("feature/trip", "feature/garage", "feature/connection", "platform/recording"):
+            def keys(folder):
+                root = ET.parse(f"{module}/src/main/res/{folder}/strings.xml").getroot()
+                return {node.get("name") for node in root
+                        if node.get("translatable") != "false" and (node.text or "").strip()}
+
+            with self.subTest(module=module):
+                self.assertEqual(keys("values"), keys("values-ro"))
 
     def test_backup_excludes_user_data_for_both_android_generations(self):
         directory = "app/src/main/res/xml/"

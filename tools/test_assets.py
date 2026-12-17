@@ -6,7 +6,7 @@ import unittest
 
 from jsonschema import ValidationError
 
-from assets import analytics, connection, profiles, read_json
+from assets import analytics, connection, profiles, read_json, recording
 
 
 class AssetTest(unittest.TestCase):
@@ -46,3 +46,19 @@ class AssetTest(unittest.TestCase):
             plan["signals"][0][key] = value
             with self.assertRaises(ValueError):
                 connection(json.dumps(plan))
+
+
+    def test_recording_wake_policy_must_expire_and_renew_in_time(self):
+        for group, key, value in [("wake", "renewAfterMillis", 58000), ("wake", "timeoutMillis", 500000),
+                                  ("wake", "enabled", "yes"), ("heartbeat", "heartbeatMaxAgeMillis", 6000)]:
+            data = json.loads(Path("config/recording-v1.json").read_text())
+            if group == "wake":
+                data["wake"][key] = value
+            else:
+                data[key] = value
+            with self.assertRaises((ValueError, ValidationError)):
+                recording(json.dumps(data))
+        data = json.loads(Path("config/recording-v1.json").read_text())
+        data["extra"] = 1
+        with self.assertRaises(ValidationError):
+            recording(json.dumps(data))

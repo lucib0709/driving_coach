@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_channel_name">Trip recording</string>
+    <string name="recording_channel_description">Shows that a trip is being recorded on this phone.</string>
+    <string name="recording_title">Recording trip</string>
+    <string name="recording_starting">Starting</string>
+    <string name="recording_sources">%1$d of %2$d sources active</string>
+    <string name="recording_degraded">%1$d of %2$d sources active · reduced coverage</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_open">Open</string>
+</resources>

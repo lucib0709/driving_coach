@@ -9,7 +9,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val graph = AppGraph(applicationContext)
+        val graph = (application as CoachApplication).graph
         setContent { CoachApp(graph) }
     }
 }

@@ -1,0 +1,31 @@
+<resources>
+    <string name="title">Trip</string>
+    <string name="unavailable">Recording is not available in this build yet. Live adapter handoff is still being verified. Nothing is recorded.</string>
+    <string name="idle_intro">Recording runs in a notification so it can continue with the screen off. Start it only while parked.</string>
+    <string name="parked">I am parked and ready to start.</string>
+    <string name="start">Start recording</string>
+    <string name="starting">Starting…</string>
+    <string name="recording">Recording</string>
+    <string name="elapsed">Elapsed %1$s</string>
+    <string name="sources">%1$d of %2$d sources active</string>
+    <string name="source_line">%1$s · %2$s · %3$d samples · %4$d gaps</string>
+    <string name="source_live">active</string>
+    <string name="source_lost">lost</string>
+    <string name="degraded">Some sources are lost. Coverage is reduced and gaps are marked.</string>
+    <string name="device_battery">Battery is low. Recording may end early.</string>
+    <string name="device_thermal">The phone is hot. Recording may be limited.</string>
+    <string name="checkpoint_late">Saving is delayed. Stop and check storage if this continues.</string>
+    <string name="stop">Stop recording</string>
+    <string name="drain_hint">Unplug or turn off the adapter when you finish. It keeps drawing power from the car.</string>
+    <string name="completed">Trip saved</string>
+    <string name="interrupted">Trip interrupted. The saved part is kept and the lost part is marked as unknown.</string>
+    <string name="dismiss">Done</string>
+    <string name="need_parked">Confirm the car is parked before starting.</string>
+    <string name="need_bluetooth">Nearby devices access is needed to read the adapter. Allow it, then start again.</string>
+    <string name="allow_bluetooth">Allow nearby devices</string>
+    <string name="not_started">Recording could not start. Nothing was recorded.</string>
+    <string name="promotion_failed">Android did not allow recording to start. Keep the app open and try again. Nothing was recorded.</string>
+    <string name="notifications_off">Notifications are off. Recording still runs, but you will not see its notification. Open this screen to stop it.</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="app_settings">App permissions</string>
+</resources>

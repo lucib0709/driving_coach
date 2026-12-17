@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_channel_name">Înregistrarea cursei</string>
+    <string name="recording_channel_description">Arată că o cursă este înregistrată pe acest telefon.</string>
+    <string name="recording_title">Se înregistrează cursa</string>
+    <string name="recording_starting">Pornire</string>
+    <string name="recording_sources">%1$d din %2$d surse active</string>
+    <string name="recording_degraded">%1$d din %2$d surse active · acoperire redusă</string>
+    <string name="action_stop">Oprește</string>
+    <string name="action_open">Deschide</string>
+</resources>

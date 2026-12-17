@@ -212,6 +212,11 @@ class RecordingSessionCoordinator(
         finish(finished, TripOutcome.COMPLETED, "stopped by user")
     }
 
+    override suspend fun interrupt(reason: String) {
+        val finished = lock.withLock { active } ?: return
+        finish(finished, TripOutcome.INTERRUPTED, reason)
+    }
+
     // The producer never suspends on the journal. While a loss is pending it drops instead of queueing, so no sample can
     // overtake its own gap. The consumer journals one ordered gap with the exact count as soon as the queue drains.
     private suspend fun collect(

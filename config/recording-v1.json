@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "wake": {
+    "enabled": false,
+    "timeoutMillis": 60000,
+    "renewAfterMillis": 45000,
+    "tickMillis": 5000
+  },
+  "heartbeatMaxAgeMillis": 15000,
+  "refreshMillis": 5000
+}

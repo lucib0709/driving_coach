@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application
+        android:name="ro.drivingcoach.CoachApplication"
         android:allowBackup="false"
         android:icon="@mipmap/coach"
         android:dataExtractionRules="@xml/data_extraction_rules"
