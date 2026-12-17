@@ -336,3 +336,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - The rerun of the API 26 job failed at the offline gate again, within about two minutes. The gate now fails consistently on this image, not intermittently. The airplane-mode broadcast is denied, `svc wifi` is unavailable, and the default network (101) stays up.
 - API 36 passed all tests on the current code. `build` and `verify-download` remain skipped because they depend on both emulator jobs.
 - The gate now prints the network interfaces on failure, so the next run shows what network 101 is. This is a decision point: the offline proof for API 26 needs either a different way to disable the radios on that image or an explicit owner decision on how to handle it.
+
+## B40 · 002.3 hosted run 49969442031 · 2026-12-17
+
+- Diagnostics answer: on the API 26 image the default network (101) is Wi-Fi (`wlan0`, `CONNECTED`). The cellular interface is present in transition. None of the shell commands available here disable Wi-Fi reliably: the airplane-mode broadcast is denied, `svc wifi` is unavailable, and `cmd wifi set-wifi-enabled disabled` does not drop the connection.
+- API 36 passed all tests on the current code. API 26 fails at the offline gate before any test runs, so `build` and `verify-download` are skipped.
+- Decision needed from the owner: the offline proof on API 26 needs a working way to disable Wi-Fi on that image, or an explicit decision to change the gate for that API level. Weakening the gate to make CI pass was not done, per the project rules.
+- 002.3 status: verified on API 36 (all 17 instrumented tests on the current code). Not verified on API 26 for the current code.
