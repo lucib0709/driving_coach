@@ -273,3 +273,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Taps inside the editor now register: the privacy checkbox ticks and the cancel test passes on API 36.
 - The editor closes after save, but no vehicle card appears. The store reload may be failing and showing the catalog-error state, which hides the list. The save helper now reports the screen snapshot if the card never appears.
 - API 26 failed the offline gate again (`Active default network: 101`) even with the disables re-issued every 10 s. Flaky on this image; not yet resolved.
+
+## B29 · 002.3 hosted run 49941188638 · 2026-12-17
+
+- The screen snapshot shows the catalog and the nav bar, but no owned rows and no catalog-error text. The store loaded; the owned rows sit above the catalog in the same lazy list and were not composed, because the list was scrolled down. This is a test-side visibility issue, not a store failure.
+- Fix: the garage list is scrolled to the top before any owned-vehicle lookup.
+- API 26 failed the offline gate again (`Active default network: 101`).

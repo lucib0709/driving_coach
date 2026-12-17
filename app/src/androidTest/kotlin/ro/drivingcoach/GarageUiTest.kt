@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -97,7 +98,8 @@ class GarageUiTest {
     fun vehicleSurvivesRecreation() {
         save(catalogId = "volkswagen-golf-v-2009", nickname = "Golf", engine = "1.9 TDI")
         compose.activityRule.scenario.recreate()
-        compose.waitUntil(10_000) { owned().isNotEmpty() }
+        scrollToTop()
+        compose.waitUntil(10_000) { exists(ownedMatcher) }
         compose.onNodeWithText("Golf").assertIsDisplayed()
     }
 
@@ -127,6 +129,7 @@ class GarageUiTest {
         tap("save")
         val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
         assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
+        scrollToTop()
         compose.onNodeWithTag("owned-$second").assertIsDisplayed()
         compose.onNodeWithText("Car B").assertIsDisplayed()
     }
@@ -145,7 +148,8 @@ class GarageUiTest {
         tap("save")
         val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
         assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
-        val listed = runCatching { compose.waitUntil(10_000) { owned().isNotEmpty() } }
+        scrollToTop()
+        val listed = runCatching { compose.waitUntil(10_000) { exists(ownedMatcher) } }
         assertTrue("saved vehicle not listed: ${snapshot()}", listed.isSuccess)
     }
 
@@ -177,11 +181,19 @@ class GarageUiTest {
             .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
     }
 
-    private fun owned(): List<String> =
-        compose
+    // The owned vehicles sit above the catalog in the same lazy list. Scroll to the top first, or their rows are not composed.
+    private fun scrollToTop() {
+        compose.onNodeWithTag("catalog").performScrollToIndex(0)
+        compose.waitForIdle()
+    }
+
+    private fun owned(): List<String> {
+        scrollToTop()
+        return compose
             .onAllNodes(ownedMatcher)
             .fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("owned-") }
+    }
 
     private fun assertPrivacyTicked() {
         val state =
