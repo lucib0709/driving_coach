@@ -193,7 +193,22 @@ class JournalTest : SessionClock {
         runBlocking {
             writer.append("trip", sample())
             writer.checkpoint("trip", elapsed())
-            db.openHelper.writableDatabase.setMaximumSize(4096L)
+            // max_page_count is connection-local. Pin the primary connection and allow
+            // one page beyond the existing schema, less than the next multi-page BLOB.
+            db.runInTransaction(
+                Runnable {
+                    val sql = db.openHelper.writableDatabase
+
+                    fun pragma(expression: String): Long =
+                        sql.query("PRAGMA $expression").use {
+                            check(it.moveToFirst())
+                            it.getLong(0)
+                        }
+                    val limit = pragma("page_count") + 1
+                    assertEquals(limit, pragma("max_page_count=$limit"))
+                    assertEquals(limit, pragma("max_page_count"))
+                },
+            )
             repeat(policy.capacity) { writer.append("trip", sample()) }
             assertTrue(runCatching { writer.checkpoint("trip", elapsed()) }.isFailure)
             assertEquals(1L, relaunch().single().nextSequence)
