@@ -27,3 +27,11 @@ runs:
         echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
         echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
         ./gradlew --version
+        # Project configuration resolves the KSP plugin marker. That resolution has failed transiently on hosted runners,
+        # so warm it here with a bounded retry; every job that follows reuses the warmed Gradle cache.
+        for attempt in 1 2 3; do
+          if timeout --kill-after=30 600 ./gradlew help --console=plain; then break; fi
+          if [ "$attempt" = 3 ]; then exit 1; fi
+          echo "Gradle configuration attempt $attempt failed; retrying"
+          sleep 20
+        done

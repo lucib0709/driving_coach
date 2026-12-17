@@ -357,3 +357,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - The first API 36 failure was `duplicateNicknamesAreFlagged`: the editor was still open 30 s after the second save, with no error message shown. The rerun of API 36 passed, so this is treated as an emulator timing flake. It is not a logic bug, and the save path returns `Saved` for case-only nickname changes.
 - The `build` job then hung for about 30 minutes inside the online Gradle step and hit the 35-minute job timeout. No attempt finished, so `build` had never completed on this branch. The fix: each online attempt is bounded by `timeout 720` (12 minutes), and the job timeout is raised to 50 minutes so three bounded attempts plus the offline rebuild still fit.
 - Still open: `checks` has no retry for the transient KSP plugin error. The `build` job retries it, but `checks` does not.
+
+## B43 · 002.3 hosted run 49994612593 · 2026-12-17
+
+- Run 49994612593 on `68ae6a7`: `checks` and the API 26 job passed. The API 36 job failed at `./gradlew :app:connectedDebugAndroidTest` with the transient KSP plugin-resolution error. `build` and `verify-download` were skipped.
+- Same error class as the earlier `checks` and `build` failures. It is intermittent on hosted runners and occurs in whichever job configures Gradle first.
+- Fix: the `prepare` action now warms project configuration with `./gradlew help` under a bounded retry (three attempts, 20 s pause, 10-minute cap). Every later job reuses the warmed cache. No check is skipped or weakened.
