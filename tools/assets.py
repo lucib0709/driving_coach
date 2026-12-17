@@ -120,8 +120,17 @@ def fusion(text=None):
     print(f"Validated fusion {data['version']}")
 
 
+def diagnostics(text=None):
+    data = read_json(Path("config/diagnostics-v1.json").read_text() if text is None else text)
+    schema(Path("config/diagnostics.schema.json")).validate(data)
+    # The hard safety caps live in code too. A validated status needs measured stillness evidence.
+    require(data["status"] != "validated" or data["imuStillVarianceLimit"] is not None, "Validated without stillness calibration")
+    print(f"Validated diagnostics {data['version']}")
+
+
 def analytics(text=None):
     connection()
+    diagnostics()
     fusion()
     diagnostic_replay()
     recording()

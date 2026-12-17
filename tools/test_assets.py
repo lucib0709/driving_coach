@@ -6,7 +6,7 @@ import unittest
 
 from jsonschema import ValidationError
 
-from assets import analytics, connection, fusion, profiles, read_json, recording
+from assets import analytics, connection, diagnostics, fusion, profiles, read_json, recording
 
 
 class AssetTest(unittest.TestCase):
@@ -73,3 +73,21 @@ class AssetTest(unittest.TestCase):
         data["extra"] = 1
         with self.assertRaises(ValidationError):
             fusion(json.dumps(data))
+
+    def test_diagnostics_stay_inside_the_safety_caps_and_need_calibration_to_validate(self):
+        base = json.loads(Path("config/diagnostics-v1.json").read_text())
+        self.assertIsNone(base["imuStillVarianceLimit"])
+        for path, value in [(("probe", "maxProbes"), 31), (("probe", "maxSessionSeconds"), 61), (("probe", "minIntervalMillis"), 999),
+                            (("probe", "consecutiveErrorLimit"), 4), (("stillSeconds",), 4), (("maxSpeedAgeMillis",), 1001),
+                            (("minSpeedHz",), 1.5)]:
+            data = json.loads(json.dumps(base))
+            target = data
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            with self.assertRaises(ValidationError):
+                diagnostics(json.dumps(data))
+        data = json.loads(json.dumps(base))
+        data["status"] = "validated"
+        with self.assertRaises(ValueError):
+            diagnostics(json.dumps(data))

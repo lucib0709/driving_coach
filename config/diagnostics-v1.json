@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "status": "experimental",
+  "imuStillVarianceLimit": null,
+  "stillSeconds": 5,
+  "maxSpeedAgeMillis": 1000,
+  "minSpeedHz": 2,
+  "probe": {
+    "maxProbes": 30,
+    "maxSessionSeconds": 60,
+    "minIntervalMillis": 1000,
+    "consecutiveErrorLimit": 3
+  }
+}

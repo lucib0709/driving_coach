@@ -26,7 +26,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 003.2 | NOT_STARTED | none | — |
 | 003.3 | SOFTWARE_READY | H2 | B52 |
 | 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
-| 004.1 | NOT_STARTED | H2 H3 | — |
+| 004.1 | IN_PROGRESS | H2 H3 | B65 |
 | 004.2 | IN_PROGRESS | H3 | B59 |
 | 004.3 | IN_PROGRESS | H3 H7 | B59 |
 | 004.4 | IN_PROGRESS | H3 | B59 |
@@ -37,11 +37,11 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 005.5 | IN_PROGRESS | H1 H4 H6 | B58–B59 |
 | 005.6 | NOT_STARTED | H4 H5 | — |
 | 006.1 | IN_PROGRESS | H6 | B60 |
-| 006.2 | IN_PROGRESS | H6 | B58 |
+| 006.2 | IN_PROGRESS | H6 | B58 B64 |
 | 006.3 | NOT_STARTED | H1 H2 H3 H4 H5 H6 H7 | — |
-| 007.1 | NOT_STARTED | none | — |
-| 007.2 | NOT_STARTED | none | — |
-| 007.3 | NOT_STARTED | none | — |
+| 007.1 | SOFTWARE_READY | none | B13 |
+| 007.2 | SOFTWARE_READY | none | B13 |
+| 007.3 | SOFTWARE_READY | none | B14 |
 | 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | IN_PROGRESS | none | B59 |
 | 008.2 | IN_PROGRESS | none | B61 |
@@ -502,3 +502,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Added `SpeedFusion` in `:core:analytics`: a bounded reorder buffer (250 ms allowance, ordered by time then source, late and duplicate readings counted not used), per-interval source choice (verified OBD first; GNSS only when OBD is absent beyond the quality gap, accuracy is reported and within limit; OBD-shadowed GNSS is dropped, so nothing is counted twice) and one trapezoidal integral per valid interval. Gaps, source changes and explicit breaks (connection boundary, calibration shift, reboot) are never bridged; that time is tallied as unknown and lowers coverage. Only OBD speed is marked derivative-eligible. `config/fusion-v1.json` and schema are validated against the canonical quality limits in `tools/assets.py` (23 bundled JSON files now).
 - Same results for any arrival order inside the allowance (shuffle test), known integrals, irregular and quantized sampling, standstill, source switch and implausible input are unit tested. Local strict checks and both APK audits passed.
 - Not wired into the live service or storage yet. The recorder still uses the OBD-only distance and speed analysis from B59. Smoothing delay, yaw/curvature support, lateral fusion and the GNSS disagreement thresholds need H6 drive data before any claim, so the lateral path stays unavailable and event scoring remains speed-based.
+
+## B65 · Parked diagnostic session logic and release documents (004.1, 011.1, software only) · 2026-12-17
+
+- `DiagnosticSession` (`:core:application`) wraps `ParkedGate` and `ProbeBudget` over an owned lease. It needs consent, a fresh parked confirmation and calibrated stillness to begin, rechecks the evidence before every probe and on a watchdog tick, and ends for motion, stale evidence, opt-out, background, screen lock, trip request, identity change, disconnect, lost lease, error budget or protocol failure. Each end releases the lease first and the session cannot be reused. `config/diagnostics-v1.json` and its schema hold the tunable limits inside the D05 hard caps. `imuStillVarianceLimit` is `null`, so every entry is denied until bench data supplies a limit, and the validator rejects a `validated` status without one.
+- Not wired to any screen or to the adapter. No active diagnostic request is reachable from the app. The H2/H3 bench work and the D05 review still gate that.
+- Added [the software candidate checklist](../release/checklist.md) and [compatibility and known limitations](../release/compatibility.md). Corrected stale ledger rows for 007.1 to 007.3 (SOFTWARE_READY since B13/B14), 006.2 and 004.1.
