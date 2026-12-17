@@ -48,8 +48,9 @@ class SessionArbiter {
     ) {
         mutex.withLock {
             currentCoroutineContext().ensureActive()
-            check(active === lease && lease.mode == LeaseMode.FOREGROUND_SETUP && parked)
-            check(read != SetupRead.IDENTITY || consent)
+            check(active === lease && parked)
+            check(lease.mode == LeaseMode.FOREGROUND_SETUP || lease.mode == LeaseMode.RECORDING)
+            check(read != SetupRead.IDENTITY || (lease.mode == LeaseMode.FOREGROUND_SETUP && consent))
             wire.write((read.command + "\r").toByteArray(Charsets.US_ASCII))
         }
     }

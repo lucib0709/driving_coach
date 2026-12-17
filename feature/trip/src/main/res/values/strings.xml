@@ -1,6 +1,6 @@
 <resources>
     <string name="title">Trip</string>
-    <string name="unavailable">Recording is not available in this build yet. Live adapter handoff is still being verified. Nothing is recorded.</string>
+    <string name="unavailable">Select a vehicle and pair its adapter in Garage before starting a trip.</string>
     <string name="idle_intro">Recording runs in a notification so it can continue with the screen off. Start it only while parked.</string>
     <string name="parked">I am parked and ready to start.</string>
     <string name="start">Start recording</string>
@@ -28,4 +28,5 @@
     <string name="notifications_off">Notifications are off. Recording still runs, but you will not see its notification. Open this screen to stop it.</string>
     <string name="allow_notifications">Allow notifications</string>
     <string name="app_settings">App permissions</string>
+    <string name="resume_interrupted">Resume the interrupted trip</string>
 </resources>

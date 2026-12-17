@@ -43,6 +43,16 @@ enum class Signal(
     SHORT_TRIM_B1("%"),
     LONG_TRIM_B1("%"),
     FUEL_LEVEL("%"),
+    PHONE_ACCEL_X("m/s²"),
+    PHONE_ACCEL_Y("m/s²"),
+    PHONE_ACCEL_Z("m/s²"),
+    PHONE_GYRO_X("rad/s"),
+    PHONE_GYRO_Y("rad/s"),
+    PHONE_GYRO_Z("rad/s"),
+    PHONE_ROTATION_X("1"),
+    PHONE_ROTATION_Y("1"),
+    PHONE_ROTATION_Z("1"),
+    PHONE_ROTATION_W("1"),
     LONGITUDINAL_ACCELERATION("m/s²"),
 }
 
@@ -85,4 +95,4 @@ sealed interface Telemetry {
     }
 }
 
-enum class GapReason { QUEUE_FULL, OUT_OF_ORDER, DISCONNECTED }
+enum class GapReason { QUEUE_FULL, OUT_OF_ORDER, DISCONNECTED, SENSOR_GAP }

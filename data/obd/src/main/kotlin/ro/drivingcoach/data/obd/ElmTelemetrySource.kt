@@ -54,12 +54,22 @@ internal class ElmTelemetrySource(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val synthetic: Boolean = false,
 ) : SetupSource {
-    override fun observe(target: SetupTarget): Flow<SetupFrame> =
+    override fun observe(target: SetupTarget): Flow<SetupFrame> = observe(target, LeaseMode.FOREGROUND_SETUP)
+
+    internal fun record(target: SetupTarget): Flow<SetupFrame> {
+        require(!synthetic && !target.compareVin)
+        return observe(target, LeaseMode.RECORDING)
+    }
+
+    private fun observe(
+        target: SetupTarget,
+        mode: LeaseMode,
+    ): Flow<SetupFrame> =
         flow {
             if (!target.parked || (synthetic && target.compareVin)) throw LinkException(LinkFailure.WRONG_CAR)
             val lease =
                 try {
-                    arbiter.grant(LeaseMode.FOREGROUND_SETUP, target.adapterId)
+                    arbiter.grant(mode, target.adapterId)
                 } catch (_: IllegalStateException) {
                     currentCoroutineContext().ensureActive()
                     throw LinkException(LinkFailure.BUSY)

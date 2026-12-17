@@ -34,6 +34,7 @@ class RecordingForegroundService : Service() {
     private class Session(
         val scope: CoroutineScope,
         val startedWallMillis: Long,
+        val token: String,
     ) {
         @Volatile var control: RecordingControl? = null
         var wake: WakeController? = null
@@ -52,9 +53,12 @@ class RecordingForegroundService : Service() {
         when (intent?.action) {
             ACTION_START -> begin(intent, startId)
             ACTION_STOP -> {
-                // A stale notification action reaches here after the trip ended. With no owner it only stops itself.
-                ServiceControl.stop()
-                if (session == null) stopSelf(startId)
+                val owner = session
+                if (owner == null) {
+                    stopSelf(startId)
+                } else if (intent.getStringExtra(EXTRA_TOKEN) == owner.token) {
+                    ServiceControl.stop()
+                }
             }
             else -> if (session == null) stopSelf(startId)
         }
@@ -66,15 +70,17 @@ class RecordingForegroundService : Service() {
         startId: Int,
     ) {
         // startForegroundService promises a prompt promotion, so promote first and judge the request afterwards.
-        val promoted = promote()
-        val valid = ServiceControl.claim(intent.getStringExtra(EXTRA_TOKEN))
+        val token = intent.getStringExtra(EXTRA_TOKEN)
+        val valid = ServiceControl.claim(token)
+        if (!valid && session != null) return
+        val promoted = promote(token)
         if (!promoted) {
             if (valid) ServiceControl.fail(LaunchDenial.PROMOTION_FAILED)
             stopSelf(startId)
             return
         }
         val config = ServiceControl.settings()
-        val factory = ServiceControl.sessions()
+        val factory = if (valid) ServiceControl.sessions() else null
         if (!valid || session != null || config == null || factory == null) {
             if (valid && (config == null || factory == null)) ServiceControl.fail(LaunchDenial.NOT_READY)
             if (session == null) {
@@ -83,10 +89,15 @@ class RecordingForegroundService : Service() {
             }
             return
         }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val live = Session(scope, System.currentTimeMillis())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val live = Session(scope, System.currentTimeMillis(), requireNotNull(token))
         session = live
-        ServiceControl.attach { scope.launch { live.control?.stop() } }
+        ServiceControl.attach {
+            scope.launch {
+                val control = live.control
+                if (control?.status?.value is RecordingStatus.Recording) control.stop() else finish(live)
+            }
+        }
         scope.launch {
             val control =
                 try {
@@ -112,9 +123,9 @@ class RecordingForegroundService : Service() {
     }
 
     // Promotion is the only point where the platform can refuse. Nothing claims capture before it succeeds.
-    private fun promote(): Boolean =
+    private fun promote(token: String?): Boolean =
         try {
-            val notification = RecordingNotification.build(this, RecordingStatus.Idle, System.currentTimeMillis())
+            val notification = RecordingNotification.build(this, RecordingStatus.Idle, System.currentTimeMillis(), token)
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(RecordingNotification.ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             } else {
@@ -173,7 +184,7 @@ class RecordingForegroundService : Service() {
     ) {
         if (session !== live) return
         getSystemService(NotificationManager::class.java)
-            .notify(RecordingNotification.ID, RecordingNotification.build(this, status, live.startedWallMillis))
+            .notify(RecordingNotification.ID, RecordingNotification.build(this, status, live.startedWallMillis, live.token))
     }
 
     // Single teardown. Idempotent, and every exit path (stop, error, rejection) ends here or in abandon.
@@ -192,6 +203,7 @@ class RecordingForegroundService : Service() {
         val live = session ?: return super.onDestroy()
         session = null
         live.wake?.stop()
+        if (live.control?.status?.value !is RecordingStatus.Recording) live.scope.cancel()
         detached.launch {
             withContext(NonCancellable) {
                 val control = live.control

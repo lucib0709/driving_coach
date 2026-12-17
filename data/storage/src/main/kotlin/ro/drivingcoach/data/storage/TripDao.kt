@@ -73,6 +73,48 @@ interface TripDao {
         batch: Long,
     ): List<EventEntity>
 
+    @Query(
+        """
+        SELECT tripId FROM trip
+        WHERE vehicleId = :vehicle AND adapterId = :adapter AND driverId IS :driver
+          AND outcome = 'INTERRUPTED' AND quarantined = 0 AND expired = 0
+        ORDER BY closedUtc DESC, tripId DESC LIMIT 1
+        """,
+    )
+    suspend fun resumable(
+        vehicle: String,
+        adapter: String,
+        driver: String?,
+    ): String?
+
+    @Query(
+        """
+        SELECT t.tripId, t.vehicleId, initial_segment.utcMillis AS startUtc,
+               (SELECT SUM(final.atNanos - part.origin)
+                FROM trip_segment part JOIN checkpoint final ON final.tripId = part.tripId AND final.segment = part.segment
+                WHERE part.tripId = t.tripId AND final.batch = CASE WHEN part.segment = t.segment THEN t.cursor
+                  ELSE (SELECT MAX(previous_batch.batch) FROM checkpoint previous_batch WHERE previous_batch.tripId = part.tripId AND previous_batch.segment = part.segment)
+                END) AS observedNanos,
+               (SELECT SUM(final.eventCount)
+                FROM checkpoint final
+                WHERE final.tripId = t.tripId AND final.batch = CASE WHEN final.segment = t.segment THEN t.cursor
+                  ELSE (SELECT MAX(previous_batch.batch) FROM checkpoint previous_batch WHERE previous_batch.tripId = final.tripId AND previous_batch.segment = final.segment)
+                END) AS eventCount,
+               t.outcome, t.distanceMeters, t.rules, t.expired, t.quarantined
+        FROM trip t
+        JOIN trip_segment initial_segment ON initial_segment.tripId = t.tripId AND initial_segment.segment = 1
+        WHERE t.outcome IS NOT NULL AND initial_segment.utcMillis < :beforeUtc
+        ORDER BY initial_segment.utcMillis DESC, t.tripId DESC LIMIT :limit
+        """,
+    )
+    suspend fun history(
+        beforeUtc: Long,
+        limit: Int,
+    ): List<HistoryRow>
+
+    @Query("DELETE FROM trip WHERE tripId = :id AND outcome IS NOT NULL")
+    suspend fun deleteClosed(id: String): Int
+
     @Query("SELECT COALESCE(SUM(length(payload)),0) FROM raw_chunk")
     suspend fun rawBytes(): Long
 

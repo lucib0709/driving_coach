@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(project(":core:designsystem"))
     implementation(project(":core:application"))
+    implementation(project(":core:analytics"))
     implementation(project(":core:domain"))
     implementation(project(":data:vehiclecatalog"))
     implementation(project(":data:storage"))

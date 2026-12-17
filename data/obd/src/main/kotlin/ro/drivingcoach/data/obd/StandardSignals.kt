@@ -48,7 +48,7 @@ object StandardSignals {
             Signal.MAF -> bounded(raw / 100.0, 0.0, 655.35)
             Signal.ECU_VOLTAGE -> bounded(raw / 1000.0, 0.0, 65.535)
             Signal.FUEL_RATE -> bounded(raw / 20.0, 0.0, 3276.75)
-            Signal.LONGITUDINAL_ACCELERATION -> invalid
+            else -> invalid
         }
     }
 }

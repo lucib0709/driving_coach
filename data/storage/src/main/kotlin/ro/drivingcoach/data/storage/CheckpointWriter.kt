@@ -6,8 +6,10 @@ import kotlinx.coroutines.sync.withLock
 import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.GapReason
 import ro.drivingcoach.core.domain.Observation
+import ro.drivingcoach.core.domain.Origin
 import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.core.domain.Telemetry
 import ro.drivingcoach.core.domain.Tick
 import ro.drivingcoach.core.domain.TripOutcome
@@ -21,6 +23,9 @@ class CheckpointWriter(
     private val policy: StoragePolicy,
     private val clock: SessionClock,
     private val revisions: TripRevisions,
+    private val expectedSelectionRevision: Long? = null,
+    private val distanceMaxGapNanos: Long? = null,
+    private val resume: Boolean = false,
     private val availableBytes: () -> Long,
 ) : TripStore {
     override val checkpointIntervalMillis = policy.checkpointMillis
@@ -33,6 +38,8 @@ class CheckpointWriter(
     private var pending: Buffer? = null
     private var previous: CheckpointEntity? = null
     private var usedBytes = 0L
+    private var activeSegment = 1L
+    private var lastSpeed: Telemetry.Sample? = null
 
     private class Buffer {
         val observations = mutableListOf<Observation>()
@@ -51,34 +58,65 @@ class CheckpointWriter(
         check(accepting == null)
         val utc = clock.utc().toEpochMilli()
         db.expire(utc, policy)
-        db.withTransaction {
-            check(dao.interrupted().none { it.outcome == null })
-            usedBytes = dao.rawBytes()
-            check(availableBytes() > policy.reserve && usedBytes < policy.rawBudget)
-            val selection = checkNotNull(db.garage().selection())
-            require(selection.vehicleId == vehicleId && selection.adapterId == adapterId)
-            val car = checkNotNull(db.garage().vehicle(vehicleId))
-            dao.insert(
-                TripEntity(
-                    tripId,
-                    vehicleId,
-                    selection.driverId,
-                    adapterId,
-                    selection.revision,
-                    car.catalogRevision,
-                    car.catalogDigest,
-                    revisions.rules,
-                    revisions.decoder,
-                    revisions.algorithm,
-                    1,
-                ),
-            )
-            dao.insert(SegmentEntity(tripId, 1, clock.elapsed().nanos, utc, revisions.capabilities, revisions.calibration))
-        }
+        val start =
+            db.withTransaction {
+                check(dao.interrupted().none { it.outcome == null })
+                usedBytes = dao.rawBytes()
+                check(availableBytes() > policy.reserve && usedBytes < policy.rawBudget)
+                val selection = checkNotNull(db.garage().selection())
+                require(selection.vehicleId == vehicleId && selection.adapterId == adapterId)
+                require(expectedSelectionRevision == null || selection.revision == expectedSelectionRevision)
+                val car = checkNotNull(db.garage().vehicle(vehicleId))
+                val segment =
+                    if (resume) {
+                        val prior = requireNotNull(dao.trip(tripId))
+                        require(prior.outcome == TripOutcome.INTERRUPTED.name && !prior.expired && !prior.quarantined)
+                        require(prior.vehicleId == vehicleId && prior.adapterId == adapterId && prior.driverId == selection.driverId)
+                        require(prior.profileDigest == car.catalogDigest && prior.profileRevision == car.catalogRevision)
+                        require(
+                            prior.rules == revisions.rules &&
+                                prior.decoder == revisions.decoder &&
+                                prior.algorithm == revisions.algorithm,
+                        )
+                        val history = db.capabilities()
+                        val old = requireNotNull(history.revision(dao.segment(tripId, prior.segment).capabilities))
+                        val now = requireNotNull(history.revision(revisions.capabilities))
+                        require(old.protocol == now.protocol && old.firmwareDigest == now.firmwareDigest)
+                        val oldSpeed = history.signals(old.revision).single { it.signal == Signal.SPEED.name }
+                        val newSpeed = history.signals(now.revision).single { it.signal == Signal.SPEED.name }
+                        require(oldSpeed.responders.isNotBlank() && oldSpeed.responders == newSpeed.responders)
+                        Math.addExact(prior.segment, 1).also {
+                            dao.update(prior.copy(segment = it, cursor = 0, outcome = null, closedUtc = null))
+                        }
+                    } else {
+                        dao.insert(
+                            TripEntity(
+                                tripId,
+                                vehicleId,
+                                selection.driverId,
+                                adapterId,
+                                selection.revision,
+                                car.catalogRevision,
+                                car.catalogDigest,
+                                revisions.rules,
+                                revisions.decoder,
+                                revisions.algorithm,
+                                1,
+                            ),
+                        )
+                        1L
+                    }
+                val origin = clock.elapsed()
+                dao.insert(SegmentEntity(tripId, segment, origin.nanos, utc, revisions.capabilities, revisions.calibration))
+                activeSegment = segment
+                origin
+            }
         previous = null
+        lastSpeed = null
         pending = null
         synchronized(monitor) {
             queue = Buffer()
+            if (resume) queue.observations.add(Observation("obd", Telemetry.Gap(start, GapReason.DISCONNECTED, 0)))
             accepting = tripId
         }
     }
@@ -103,6 +141,17 @@ class CheckpointWriter(
         }
     }
 
+    override fun appendClosingEvents(
+        tripId: String,
+        events: List<DrivingEvent>,
+    ) {
+        synchronized(monitor) {
+            check(accepting == tripId)
+            val remaining = policy.capacity - queue.events.size
+            if (queue.overflow == 0L && events.size <= remaining) queue.events.addAll(events)
+        }
+    }
+
     override suspend fun checkpoint(
         tripId: String,
         at: Tick,
@@ -118,7 +167,7 @@ class CheckpointWriter(
         pending?.let { commit(id, it) }
         val buffer =
             synchronized(monitor) {
-                if (queue.observations.isEmpty() && queue.overflow == 0L && previous?.atNanos == at.nanos) return
+                if (queue.observations.isEmpty() && queue.events.isEmpty() && queue.overflow == 0L && previous?.atNanos == at.nanos) return
                 queue.also {
                     queue = Buffer()
                     it.at = at.nanos
@@ -139,20 +188,20 @@ class CheckpointWriter(
         val batch = (prior?.batch ?: 0L) + 1
         val first = prior?.nextSequence ?: 0L
         val rows = buffer.observations
-        val chunk = ChunkEntity(id, 1, batch, ChunkCodec.VERSION, ChunkCodec.encode(rows))
-        val events = buffer.events.mapIndexed { i, event -> EventEntity(id, 1, batch, i, ChunkCodec.evidence(event)) }
+        val chunk = ChunkEntity(id, activeSegment, batch, ChunkCodec.VERSION, ChunkCodec.encode(rows))
+        val events = buffer.events.mapIndexed { i, event -> EventEntity(id, activeSegment, batch, i, ChunkCodec.evidence(event)) }
         val gaps =
             rows.mapIndexedNotNull { i, row ->
                 val gap = row.telemetry as? Telemetry.Gap ?: return@mapIndexedNotNull null
                 val end = if (buffer.overflow > 0 && i == rows.lastIndex) buffer.lastLoss else null
-                GapEntity(id, 1, batch, i, row.source, gap.at.nanos, end, gap.reason.name, gap.dropped, true)
+                GapEntity(id, activeSegment, batch, i, row.source, gap.at.nanos, end, gap.reason.name, gap.dropped, true)
             }
         val samples = rows.mapNotNull { it.telemetry as? Telemetry.Sample }
         val measured = samples.count { it.reading is Reading.Measured }
         val cursor =
             CheckpointEntity(
                 id,
-                1,
+                activeSegment,
                 batch,
                 buffer.at,
                 first,
@@ -163,24 +212,46 @@ class CheckpointWriter(
                 (prior?.eventCount ?: 0) + events.size,
                 byteArrayOf(),
             )
+        var tail = lastSpeed
+        var distanceDelta: Double? = null
+        if (distanceMaxGapNanos != null) {
+            for ((source, item) in rows.map { it.source to it.telemetry }) {
+                if (item is Telemetry.Gap && source in setOf("obd", "journal")) {
+                    tail = null
+                } else if (item is Telemetry.Sample && item.signal == Signal.SPEED && item.origin == Origin.STANDARD_OBD) {
+                    val speed = (item.reading as? Reading.Measured)?.value
+                    val previousSample = tail
+                    val previousSpeed = (previousSample?.reading as? Reading.Measured)?.value
+                    if (speed != null && previousSpeed != null) {
+                        val span = item.at.nanos - previousSample.at.nanos
+                        if (span in 1..distanceMaxGapNanos) {
+                            distanceDelta = (distanceDelta ?: 0.0) + (speed + previousSpeed) * span / 7.2e9
+                        }
+                    }
+                    tail = item.takeIf { speed != null }
+                }
+            }
+        }
         val sealed = cursor.copy(checksum = ChunkCodec.checksum(cursor, chunk, gaps, events))
         db.withTransaction {
             val trip = checkNotNull(dao.trip(id))
             check(trip.outcome == null && trip.segment == sealed.segment)
             if (trip.cursor == batch) {
-                check(dao.checkpoint(id, 1, batch)?.checksum.contentEquals(sealed.checksum))
+                check(dao.checkpoint(id, activeSegment, batch)?.checksum.contentEquals(sealed.checksum))
                 return@withTransaction
             }
-            check(trip.cursor == batch - 1 && buffer.at >= (prior?.atNanos ?: dao.segment(id, 1).origin))
+            check(trip.cursor == batch - 1 && buffer.at >= (prior?.atNanos ?: dao.segment(id, activeSegment).origin))
             check(chunk.payload.size <= 524288 && usedBytes + chunk.payload.size <= policy.rawBudget)
             check(availableBytes() >= policy.reserve + chunk.payload.size + events.sumOf { it.evidence.size } + gaps.size * 256L + 65536)
             dao.insert(sealed)
             dao.insert(chunk)
             dao.gaps(gaps)
             dao.events(events)
-            dao.update(trip.copy(cursor = batch))
+            val distance = distanceDelta?.let { (trip.distanceMeters ?: 0.0) + it } ?: trip.distanceMeters
+            dao.update(trip.copy(cursor = batch, distanceMeters = distance, distanceSource = if (distance == null) null else "obd"))
         }
         usedBytes += chunk.payload.size
+        lastSpeed = tail
         previous = sealed
         pending = null
     }

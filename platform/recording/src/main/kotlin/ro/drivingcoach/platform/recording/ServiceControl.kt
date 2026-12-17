@@ -30,6 +30,7 @@ object ServiceControl {
 
     private var factory: SessionFactory? = null
     private var config: RecordingConfig? = null
+    private var requestedFactory: SessionFactory? = null
     private var token: String? = null
     private var stopper: (() -> Unit)? = null
 
@@ -46,6 +47,8 @@ object ServiceControl {
         config = settings
     }
 
+    val configured: Boolean get() = synchronized(lock) { config != null }
+
     val ready: Boolean get() = synchronized(lock) { factory != null && config != null }
 
     // Called from a visible, resumed screen after the user confirmed the car is parked. Repeated calls while a start or a
@@ -53,15 +56,18 @@ object ServiceControl {
     fun start(
         context: Context,
         parked: Boolean,
+        sessions: SessionFactory? = null,
     ): LaunchState =
         synchronized(lock) {
             if (launching.value == LaunchState.Starting || state.value is RecordingStatus.Recording) return launching.value
             val granted =
                 Build.VERSION.SDK_INT < 31 ||
                     context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-            val denial = LaunchChecks.evaluate(Build.VERSION.SDK_INT, factory != null && config != null, parked, granted)
+            val requested = sessions ?: factory
+            val denial = LaunchChecks.evaluate(Build.VERSION.SDK_INT, requested != null && config != null, parked, granted)
             if (denial != null) return LaunchState.Failed(denial).also { launching.value = it }
             val fresh = UUID.randomUUID().toString()
+            requestedFactory = requested
             token = fresh
             state.value = RecordingStatus.Idle
             launching.value = LaunchState.Starting
@@ -73,6 +79,7 @@ object ServiceControl {
                 context.applicationContext.startForegroundService(intent)
             } catch (failure: Exception) {
                 token = null
+                requestedFactory = null
                 launching.value = LaunchState.Failed(LaunchDenial.PROMOTION_FAILED)
             }
             launching.value
@@ -95,7 +102,10 @@ object ServiceControl {
 
     internal fun settings(): RecordingConfig? = synchronized(lock) { config }
 
-    internal fun sessions(): SessionFactory? = synchronized(lock) { factory }
+    internal fun sessions(): SessionFactory? =
+        synchronized(lock) {
+            requestedFactory.also { requestedFactory = null }
+        }
 
     // A start intent is honoured once, and only if this process issued it.
     internal fun claim(candidate: String?): Boolean =
@@ -118,6 +128,7 @@ object ServiceControl {
     internal fun fail(denial: LaunchDenial) =
         synchronized(lock) {
             token = null
+            requestedFactory = null
             state.value = RecordingStatus.Idle
             launching.value = LaunchState.Failed(denial)
         }
@@ -127,6 +138,7 @@ object ServiceControl {
         synchronized(lock) {
             stopper = null
             token = null
+            requestedFactory = null
             val current = state.value
             if (current is RecordingStatus.Recording) state.value = RecordingStatus.Interrupted(current.tripId, reason)
             if (launching.value == LaunchState.Starting) launching.value = LaunchState.Failed(LaunchDenial.REJECTED)

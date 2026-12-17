@@ -24,31 +24,31 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 002.3 | NOT_STARTED | none | — |
 | 003.1 | NOT_STARTED | none | — |
 | 003.2 | NOT_STARTED | none | — |
-| 003.3 | NOT_STARTED | H2 | — |
+| 003.3 | SOFTWARE_READY | H2 | B52 |
 | 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
 | 004.1 | NOT_STARTED | H2 H3 | — |
 | 004.2 | NOT_STARTED | H3 | — |
 | 004.3 | NOT_STARTED | H3 H7 | — |
 | 004.4 | NOT_STARTED | H3 | — |
 | 005.1 | SOFTWARE_READY | H5 | B47–B49 |
-| 005.2 | NOT_STARTED | none | — |
-| 005.3 | NOT_STARTED | H1 H4 H5 | — |
-| 005.4 | NOT_STARTED | H2 H4 H5 | — |
-| 005.5 | NOT_STARTED | H1 H4 H6 | — |
+| 005.2 | SOFTWARE_READY | none | B53–B54 |
+| 005.3 | SOFTWARE_READY | H1 H4 H5 | B55–B57 |
+| 005.4 | IN_PROGRESS | H2 H4 H5 | B58 |
+| 005.5 | IN_PROGRESS | H1 H4 H6 | B58 |
 | 005.6 | NOT_STARTED | H4 H5 | — |
 | 006.1 | NOT_STARTED | H6 | — |
-| 006.2 | NOT_STARTED | H6 | — |
+| 006.2 | IN_PROGRESS | H6 | B58 |
 | 006.3 | NOT_STARTED | H1 H2 H3 H4 H5 H6 H7 | — |
 | 007.1 | NOT_STARTED | none | — |
 | 007.2 | NOT_STARTED | none | — |
 | 007.3 | NOT_STARTED | none | — |
-| 007.4 | NOT_STARTED | H6 | — |
+| 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | NOT_STARTED | none | — |
 | 008.2 | NOT_STARTED | none | — |
 | 008.3 | NOT_STARTED | none | — |
-| 009.1 | NOT_STARTED | H7 | — |
-| 009.2 | NOT_STARTED | none | — |
-| 009.3 | NOT_STARTED | H7 | — |
+| 009.1 | IN_PROGRESS | H7 | B58 |
+| 009.2 | IN_PROGRESS | none | B58 |
+| 009.3 | IN_PROGRESS | H7 | B58 |
 | 010.1 | NOT_STARTED | H2 H3 | — |
 | 010.2 | NOT_STARTED | H7 | — |
 | 010.3 | NOT_STARTED | H7 | — |
@@ -457,3 +457,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 
 - [Android run 50069937804](https://github.com/lucib0709/driving_coach/actions/runs/50069937804) on `ac801d5` passed all jobs: `checks`, `emulator (36)` and `emulator (26)` with 33 of 33 instrumented tests each (API 26 offline gate waived per B41), `build` and `verify-download`. [Debug 0.1.0 ZIP](https://github.com/lucib0709/driving_coach/actions/runs/50069937804/artifacts/17125234376).
 - 005.3 is SOFTWARE_READY for the service host, notification, launch checks, wake watchdog and Trip screen, verified with synthetic streams and an in-memory store. Live recording cannot start in this build because no session factory is installed. Physical H1, H4 and H5 are pending, so screen-off, app-switch, OEM survival, battery and wake-lock need are not claimed. Next: 005.4 same-vehicle reconnect, which also needs the adapter handoff.
+
+## B58 · Live beta integration and explicit resume · 2026-12-17
+
+- Service startup rechecks the selected bonded adapter from the visible Trip screen, confirms zero speed and records capability evidence before opening the trip. It takes an independent recording lease. Bluetooth loss closes the recording and preserves a gap. A parked resume creates a new segment only when the persisted context, profile, protocol, firmware and speed responder still match. No unattended resume with weak identity.
+- Phone accelerometer, gyroscope and rotation streams use hardware time and a bundled 25 Hz sampling request. Recording stops when its OBD source ends. Optional GPS and calibrated fusion are outstanding. Speed-derived analysis uses the bundled experimental thresholds with quality gates. The beta exposes qualified events and observed distance, with an unassessed overall score.
+- History uses committed checkpoints and shows retained trip summaries. Closed trips can be removed or exported without vehicle identifiers through the internal storage picker. Hardware H1–H8 remain pending. The owner waived optional beta tests. Existing GitHub Actions gates still apply and are authoritative for APK delivery.

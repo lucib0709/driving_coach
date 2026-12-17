@@ -208,7 +208,7 @@ private fun Report(
                 Signal.SHORT_TRIM_B1 -> R.string.short_trim_b1
                 Signal.LONG_TRIM_B1 -> R.string.long_trim_b1
                 Signal.FUEL_LEVEL -> R.string.fuel_level
-                Signal.LONGITUDINAL_ACCELERATION -> continue
+                else -> continue
             }
         val value =
             when (reading) {

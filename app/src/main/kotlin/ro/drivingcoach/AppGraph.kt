@@ -5,10 +5,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import ro.drivingcoach.core.analytics.StandardSpeedAnalysis
 import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.GarageService
+import ro.drivingcoach.core.application.PreparedSession
+import ro.drivingcoach.core.application.RecordingSessionCoordinator
+import ro.drivingcoach.core.application.SessionAnalysis
+import ro.drivingcoach.core.application.SessionLauncher
+import ro.drivingcoach.core.domain.GarageSelection
+import ro.drivingcoach.core.domain.IdSource
+import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.InterruptedTrip
+import ro.drivingcoach.core.domain.Powertrain
 import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.SetupTarget
 import ro.drivingcoach.core.domain.TripRevisions
 import ro.drivingcoach.data.obd.ConnectionSources
 import ro.drivingcoach.data.obd.SessionArbiter
@@ -17,8 +28,12 @@ import ro.drivingcoach.data.storage.CoachDatabase
 import ro.drivingcoach.data.storage.RecoveryReader
 import ro.drivingcoach.data.storage.RoomCapabilityHistory
 import ro.drivingcoach.data.storage.RoomGarageRepository
+import ro.drivingcoach.data.storage.RoomTripHistory
 import ro.drivingcoach.data.storage.StoragePolicy
 import ro.drivingcoach.data.vehiclecatalog.BundledCatalog
+import ro.drivingcoach.data.vehiclecatalog.RuleDecoder
+import ro.drivingcoach.platform.recording.SessionFactory
+import java.util.UUID
 
 class AppGraph(
     private val context: Context,
@@ -34,6 +49,10 @@ class AppGraph(
         }
 
     private val database = CoachDatabase.open(context)
+
+    val history = RoomTripHistory(database)
+
+    suspend fun health(vehicle: InstanceId) = RoomCapabilityHistory(database).report(vehicle)
 
     private val repository = RoomGarageRepository(database)
     private val sources = ConnectionSources(context, arbiter)
@@ -69,6 +88,79 @@ class AppGraph(
     ): CheckpointWriter {
         recoverJournal()
         return CheckpointWriter(database, policy, clock, revisions) { context.filesDir.usableSpace }
+    }
+
+    suspend fun resumable(selection: GarageSelection): String? {
+        val vehicle = selection.vehicleId ?: return null
+        val adapter = selection.adapterId ?: return null
+        recoverJournal()
+        return database.trips().resumable(vehicle.value, adapter, selection.driverId)
+    }
+
+    fun recording(
+        selection: GarageSelection,
+        resumeId: String? = null,
+    ) = SessionFactory { scope ->
+        val garage = repository.snapshot()
+        check(garage.selection == selection)
+        val vehicle = garage.vehicles.single { it.id == selection.vehicleId }
+        val adapter = checkNotNull(selection.adapterId)
+        val profile = catalog.catalog().single { it.id == vehicle.catalogId && it.digest == vehicle.catalogDigest }
+        check(sources.directory.paired(garage.adapters).any { it.id == adapter && it.supported })
+        val target = SetupTarget(vehicle.id, adapter, profile.powertrain == Powertrain.ELECTRIC, true, false)
+        val link = LiveRecording(scope, sources.record(target))
+        try {
+            val frame = link.awaitParked()
+            RoomCapabilityHistory(database).record(selection, vehicle, frame, System.currentTimeMillis())
+            val rules = context.assets.open("config/analytics-v1.json").use { RuleDecoder.decode(it.readBytes()) }
+            val motionPeriod =
+                context.assets.open("config/recording-v1.json").bufferedReader().use {
+                    JSONObject(it.readText()).getInt("motionPeriodMicros").also { value -> require(value in 20_000..40_000) }
+                }
+            val imuGap = (rules.quality.imuMaxGapSeconds * 1e9).toLong()
+            val distanceGap = (rules.quality.speedMaxGapSeconds * 1e9).toLong()
+            val inputs = listOf(link.source()) + PhoneMotion(context, motionPeriod, imuGap).sources()
+            val decoder = requireNotNull(frame.snapshot.decoder)
+            val experimental = experimentalEvents()
+            val algorithm = if (experimental) "speed-experimental-v1" else "capture-only"
+            val revisions = TripRevisions("${rules.version}-${rules.digest}", frame.snapshot.revision, null, decoder, algorithm)
+            recoverJournal()
+            RecordingSessionCoordinator(
+                CheckpointWriter(
+                    database,
+                    policy,
+                    RecordingClock,
+                    revisions,
+                    selection.revision,
+                    distanceGap,
+                    resume = resumeId != null,
+                ) { context.filesDir.usableSpace },
+                RecordingClock,
+                IdSource { resumeId ?: UUID.randomUUID().toString() },
+                scope,
+                analysis = {
+                    if (experimental) SpeedEventInput(StandardSpeedAnalysis(rules)) else SessionAnalysis.None
+                },
+                launcher = SessionLauncher { PreparedSession(vehicle.id.value, adapter, link, inputs) },
+            )
+        } catch (failure: Exception) {
+            link.release()
+            throw failure
+        }
+    }
+
+    private val preferences = context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE)
+
+    fun developerMode() = preferences.getBoolean("developer_mode", false)
+
+    fun setDeveloperMode(enabled: Boolean) {
+        preferences.edit().putBoolean("developer_mode", enabled).apply()
+    }
+
+    fun experimentalEvents() = preferences.getBoolean("experimental_events", true)
+
+    fun setExperimentalEvents(enabled: Boolean) {
+        preferences.edit().putBoolean("experimental_events", enabled).apply()
     }
 
     // Activity recreation during recording must never interrupt the service's live session.

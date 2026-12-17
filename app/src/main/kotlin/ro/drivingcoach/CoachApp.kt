@@ -19,9 +19,11 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +47,14 @@ import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.designsystem.CoachTheme
 import ro.drivingcoach.core.designsystem.Panel
 import ro.drivingcoach.core.domain.GarageSelection
+import ro.drivingcoach.core.domain.InstanceId
+import ro.drivingcoach.core.domain.LaunchState
 import ro.drivingcoach.core.domain.Reading
+import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.feature.garage.GarageScreen
 import ro.drivingcoach.feature.garage.GarageStore
+import ro.drivingcoach.platform.recording.ServiceControl
 
 private enum class Tab(
     @field:StringRes val title: Int,
@@ -61,6 +67,9 @@ private enum class Tab(
 
 @Composable
 fun CoachApp(graph: AppGraph) {
+    val recording by ServiceControl.status.collectAsState()
+    val launching by ServiceControl.launch.collectAsState()
+    val serviceBusy = recording is RecordingStatus.Recording || launching == LaunchState.Starting
     var journalMessage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(graph) {
         try {
@@ -74,7 +83,11 @@ fun CoachApp(graph: AppGraph) {
     var intro by rememberSaveable { mutableStateOf(true) }
     var tab by rememberSaveable { mutableStateOf(Tab.GARAGE) }
     var demo by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(serviceBusy) { if (serviceBusy) demo = false }
     var theme by rememberSaveable { mutableStateOf(Appearance.SYSTEM) }
+    var health by remember { mutableStateOf<InstanceId?>(null) }
+    var developer by remember(graph) { mutableStateOf(graph.developerMode()) }
+    var events by remember(graph) { mutableStateOf(graph.experimentalEvents()) }
     val scope = rememberCoroutineScope()
     val garage = remember(graph) { GarageStore(graph.garageService, scope) }
 
@@ -85,9 +98,11 @@ fun CoachApp(graph: AppGraph) {
         garage.reload()
     }
     CoachTheme(theme) {
-        BackHandler(enabled = selected != null || demo || tab != Tab.GARAGE) {
+        BackHandler(enabled = selected != null || demo || health != null || tab != Tab.GARAGE) {
             if (selected != null) {
                 closeConnection()
+            } else if (health != null) {
+                health = null
             } else if (demo) {
                 demo = false
             } else {
@@ -97,7 +112,7 @@ fun CoachApp(graph: AppGraph) {
         Scaffold(
             topBar = { journalMessage?.let { Text(stringResource(it), Modifier.padding(24.dp)) } },
             bottomBar = {
-                if (!intro && !demo && selected == null) {
+                if (!intro && !demo && health == null && selected == null) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         Tab.entries.forEach { item ->
                             NavigationBarItem(
@@ -116,6 +131,7 @@ fun CoachApp(graph: AppGraph) {
             when {
                 selected != null -> PermissionHost(graph.connection, selected.first, selected.second, area, closeConnection)
                 demo -> Demo(area, graph.connection) { demo = false }
+                health != null -> HealthScreen(graph, requireNotNull(health), area) { health = null }
                 intro -> Welcome(area, { intro = false }, { demo = true })
                 tab == Tab.GARAGE ->
                     GarageScreen(garage, area) {
@@ -123,16 +139,68 @@ fun CoachApp(graph: AppGraph) {
                         val car = current.vehicles.singleOrNull { it.id == current.selection.vehicleId } ?: return@GarageScreen
                         if (garage.adapterSetupReady()) connecting = current.selection to (car.nickname ?: car.catalogId)
                     }
-                tab == Tab.TRIP -> TripHost(area)
+                tab == Tab.TRIP -> {
+                    val snapshot by garage.state.collectAsState()
+                    val current = snapshot.garage?.selection
+                    val car = snapshot.garage?.vehicles?.singleOrNull { it.id == current?.vehicleId }
+                    val factory =
+                        remember(graph, current) {
+                            current?.takeIf { it.vehicleId != null && it.adapterId != null }?.let { graph.recording(it) }
+                        }
+                    TripHost(area, graph, current, factory, car?.let { it.nickname ?: it.catalogId })
+                }
+                tab == Tab.HISTORY -> {
+                    val snapshot by garage.state.collectAsState()
+                    val cars =
+                        snapshot.garage
+                            ?.vehicles
+                            .orEmpty()
+                            .associate { it.id.value to (it.nickname ?: it.catalogId) }
+                    HistoryScreen(graph.history, cars, area)
+                }
                 else ->
                     LazyColumn(area, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         item { Heading(stringResource(tab.title)) }
                         item {
                             Panel {
-                                when (tab) {
-                                    Tab.HISTORY -> Text(stringResource(R.string.no_history))
-                                    Tab.SETTINGS -> ThemePicker(theme) { theme = it }
-                                    Tab.GARAGE, Tab.TRIP -> Unit
+                                ThemePicker(theme) { theme = it }
+                            }
+                        }
+                        item {
+                            Panel {
+                                Text(stringResource(R.string.experimental_events))
+                                Text(stringResource(R.string.experimental_events_detail))
+                                Switch(
+                                    checked = events,
+                                    onCheckedChange = {
+                                        events = it
+                                        graph.setExperimentalEvents(it)
+                                    },
+                                )
+                            }
+                        }
+                        item {
+                            val snapshot by garage.state.collectAsState()
+                            snapshot.garage?.selection?.vehicleId?.let { id ->
+                                OutlinedButton(onClick = { health = id }) { Text(stringResource(R.string.vehicle_health_title)) }
+                            }
+                        }
+                        item {
+                            Panel {
+                                Text(stringResource(R.string.developer_mode))
+                                Text(stringResource(R.string.developer_mode_scope))
+                                Switch(
+                                    checked = developer,
+                                    onCheckedChange = {
+                                        developer = it
+                                        graph.setDeveloperMode(it)
+                                    },
+                                )
+                                if (developer) {
+                                    OutlinedButton(
+                                        onClick = { demo = true },
+                                        enabled = !serviceBusy,
+                                    ) { Text(stringResource(R.string.diagnostic_replay)) }
                                 }
                             }
                         }

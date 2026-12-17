@@ -51,3 +51,18 @@ interface CapabilityHistory {
         utcMillis: Long,
     )
 }
+
+data class CapabilityReport(
+    val capturedUtcMillis: Long,
+    val protocol: String?,
+    val deliveredHz: Double?,
+    val signals: List<CapabilityReportSignal>,
+)
+
+data class CapabilityReportSignal(
+    val signal: Signal,
+    val reason: MissingReason?,
+    val qualified: Boolean,
+    val observedHz: Double?,
+    val latencyNanos: Long?,
+)

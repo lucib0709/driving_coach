@@ -7,5 +7,6 @@
     "tickMillis": 5000
   },
   "heartbeatMaxAgeMillis": 15000,
-  "refreshMillis": 5000
+  "refreshMillis": 5000,
+  "motionPeriodMicros": 40000
 }

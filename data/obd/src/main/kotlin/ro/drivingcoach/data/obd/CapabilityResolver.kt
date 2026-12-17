@@ -102,7 +102,15 @@ internal class CapabilityResolver(
         val verified = evidence.filterValues { it.reason == null }.keys.toSet()
         val snapshot = CapabilitySnapshot(revision, origin, verified, evidence, at, completions.hz(), StandardSignals.VERSION, firmware)
         val rates = evidence.mapNotNull { (signal, item) -> item.hz?.let { signal to it } }.toMap()
-        val observation = if (sample != null) latest.copy(telemetry = sample.copy(reading = readings.getValue(sample.signal))) else null
+        val observation =
+            if (sample != null) {
+                latest.copy(
+                    telemetry = sample.copy(reading = readings.getValue(sample.signal)),
+                    quality = if (snapshot.permits(setOf(sample.signal), at)) "qualified" else "limited",
+                )
+            } else {
+                null
+            }
         return SetupFrame(snapshot, protocol, identity, readings, rates, observation)
     }
 }

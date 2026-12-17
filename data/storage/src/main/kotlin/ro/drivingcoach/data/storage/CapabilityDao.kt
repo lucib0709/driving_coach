@@ -9,11 +9,16 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.withTransaction
 import ro.drivingcoach.core.domain.CapabilityHistory
+import ro.drivingcoach.core.domain.CapabilityReport
+import ro.drivingcoach.core.domain.CapabilityReportSignal
 import ro.drivingcoach.core.domain.GarageSelection
+import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.LinkException
 import ro.drivingcoach.core.domain.LinkFailure
+import ro.drivingcoach.core.domain.MissingReason
 import ro.drivingcoach.core.domain.Origin
 import ro.drivingcoach.core.domain.SetupFrame
+import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.core.domain.VehicleInstance
 
 // Append-only metadata. No measured values, device routes, VINs or raw firmware strings.
@@ -87,6 +92,31 @@ interface CapabilityDao {
 class RoomCapabilityHistory(
     private val db: CoachDatabase,
 ) : CapabilityHistory {
+    suspend fun report(vehicle: InstanceId): CapabilityReport? =
+        db.withTransaction {
+            val current = db.garage().vehicle(vehicle.value) ?: return@withTransaction null
+            val dao = db.capabilities()
+            val entry =
+                dao.latest(vehicle.value)?.takeIf {
+                    it.profileDigest == current.catalogDigest && it.profileRevision == current.catalogRevision
+                } ?: return@withTransaction null
+            CapabilityReport(
+                entry.utcMillis,
+                entry.protocol,
+                entry.throughputHz,
+                dao.signals(entry.revision).mapNotNull { row ->
+                    val signal = Signal.entries.firstOrNull { it.name == row.signal } ?: return@mapNotNull null
+                    CapabilityReportSignal(
+                        signal,
+                        MissingReason.entries.firstOrNull { it.name == row.status },
+                        row.status == "USABLE",
+                        row.hz,
+                        row.latencyNanos,
+                    )
+                },
+            )
+        }
+
     override suspend fun record(
         selection: GarageSelection,
         vehicle: VehicleInstance,

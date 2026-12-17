@@ -46,6 +46,7 @@ data class TripUiState(
     val device: DeviceHealth,
     val bluetoothGranted: Boolean,
     val notificationsGranted: Boolean,
+    val vehicle: String? = null,
 )
 
 class TripActions(
@@ -55,6 +56,7 @@ class TripActions(
     val allowBluetooth: () -> Unit,
     val allowNotifications: () -> Unit,
     val openSettings: () -> Unit,
+    val resume: ((Boolean) -> Unit)? = null,
 )
 
 @Composable
@@ -116,6 +118,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.idleItems(
     val starting = state.launch == LaunchState.Starting
     item {
         Panel {
+            state.vehicle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             Text(stringResource(R.string.idle_intro))
             Row(
                 Modifier
@@ -133,6 +136,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.idleItems(
     item {
         Button({ actions.start(parked) }, Modifier.fillMaxWidth().testTag("trip-start"), enabled = !starting) {
             Text(stringResource(if (starting) R.string.starting else R.string.start))
+        }
+    }
+    actions.resume?.let { resume ->
+        item {
+            OutlinedButton({ resume(parked) }, Modifier.fillMaxWidth(), enabled = parked && !starting) {
+                Text(stringResource(R.string.resume_interrupted))
+            }
         }
     }
     val failure = (state.launch as? LaunchState.Failed)?.denial

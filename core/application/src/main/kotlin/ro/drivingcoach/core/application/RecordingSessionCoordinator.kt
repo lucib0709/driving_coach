@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,15 +37,28 @@ interface OwnedLease {
     suspend fun release()
 }
 
-class NamedSource(
+class NamedSource private constructor(
+    val observations: Flow<Observation>,
     val name: String,
-    val samples: Flow<Telemetry>,
-)
+    val required: Boolean,
+) {
+    constructor(name: String, samples: Flow<Telemetry>) : this(samples.map { Observation(name, it) }, name, false)
+
+    companion object {
+        fun observed(
+            name: String,
+            observations: Flow<Observation>,
+            required: Boolean = false,
+        ) = NamedSource(observations, name, required)
+    }
+}
 
 // Optional per-session analysis. Fusion and detectors arrive with 006/007. Until then nothing is attached.
 // Implementations must not block. A failure disables analysis for the trip and never stops capture.
 interface SessionAnalysis {
     fun accept(observation: Observation): List<DrivingEvent>
+
+    fun finish(): List<DrivingEvent> = emptyList()
 
     // Called after any gap or source loss, so no episode spans invalid data.
     fun reset()
@@ -191,7 +205,7 @@ class RecordingSessionCoordinator(
         try {
             store.open(tripId, vehicleId, adapterId)
         } catch (failure: CancellationException) {
-            lease.release()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { lease.release() }
             throw failure
         } catch (failure: Exception) {
             return reject("trip could not be opened")
@@ -223,7 +237,7 @@ class RecordingSessionCoordinator(
         session: Active,
         source: NamedSource,
     ) {
-        val queue = Channel<Telemetry>(sourceQueue)
+        val queue = Channel<Observation>(sourceQueue)
         val loss = Loss()
         try {
             coroutineScope {
@@ -231,17 +245,18 @@ class RecordingSessionCoordinator(
                     while (true) {
                         val next =
                             queue.tryReceive().getOrNull() ?: run {
-                                loss.take()?.let { accept(session, source.name, it) }
+                                loss.take()?.let { accept(session, source.name, Observation(source.name, it)) }
                                 queue.receiveCatching().getOrNull()
                             } ?: break
                         accept(session, source.name, next)
                     }
-                    loss.take()?.let { accept(session, source.name, it) }
+                    loss.take()?.let { accept(session, source.name, Observation(source.name, it)) }
                 }
                 try {
-                    source.samples.collect { item ->
+                    source.observations.collect { item ->
                         if (loss.pending() || queue.trySend(item).isFailure) {
-                            loss.add(item.at.nanos, (item as? Telemetry.Gap)?.dropped?.coerceAtLeast(1L) ?: 1L)
+                            val telemetry = item.telemetry
+                            loss.add(telemetry.at.nanos, (telemetry as? Telemetry.Gap)?.dropped?.coerceAtLeast(1L) ?: 1L)
                         }
                     }
                 } catch (failure: CancellationException) {
@@ -269,8 +284,8 @@ class RecordingSessionCoordinator(
                 finishLocked(session, TripOutcome.INTERRUPTED, "checkpoint write failed")
                 return@withLock
             }
-            if (session.live == 0) {
-                finishLocked(session, TripOutcome.INTERRUPTED, "all sources lost")
+            if (session.live == 0 || source.required) {
+                finishLocked(session, TripOutcome.INTERRUPTED, if (source.required) "required source lost" else "all sources lost")
             } else {
                 state.value = recording(session)
             }
@@ -280,8 +295,9 @@ class RecordingSessionCoordinator(
     private suspend fun accept(
         session: Active,
         name: String,
-        item: Telemetry,
+        observation: Observation,
     ) {
+        val item = observation.telemetry
         lock.withLock {
             if (active !== session) return
             if (!session.lease.isCurrent()) {
@@ -297,12 +313,13 @@ class RecordingSessionCoordinator(
                 } else {
                     item
                 }
+            val entry = if (recorded === item) observation.copy(source = name) else Observation(name, recorded)
             val events: List<DrivingEvent>
             when (recorded) {
                 is Telemetry.Sample -> {
                     tally.samples++
                     tally.watermark = recorded.at
-                    events = session.analysis.acceptSafely(session, Observation(name, recorded))
+                    events = session.analysis.acceptSafely(session, entry)
                 }
                 is Telemetry.Gap -> {
                     tally.gaps++
@@ -312,7 +329,7 @@ class RecordingSessionCoordinator(
                 }
             }
             try {
-                store.append(session.tripId, Observation(name, recorded), events)
+                store.append(session.tripId, entry, events)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -394,6 +411,15 @@ class RecordingSessionCoordinator(
         if (active !== session) return
         active = null
         try {
+            val closing =
+                if (outcome ==
+                    TripOutcome.COMPLETED
+                ) {
+                    runCatching { session.analysis.finish() }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+            if (closing.isNotEmpty()) store.appendClosingEvents(session.tripId, closing)
             store.finish(session.tripId, outcome)
             state.value =
                 when (outcome) {

@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,14 +21,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CancellationException
+import ro.drivingcoach.core.domain.GarageSelection
+import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.feature.trip.TripActions
 import ro.drivingcoach.feature.trip.TripScreen
 import ro.drivingcoach.feature.trip.TripUiState
 import ro.drivingcoach.platform.recording.ServiceControl
+import ro.drivingcoach.platform.recording.SessionFactory
 
 // Permission launchers and settings intents belong to the app. The screen and the service never see them.
 @Composable
-fun TripHost(modifier: Modifier) {
+fun TripHost(
+    modifier: Modifier,
+    graph: AppGraph,
+    selection: GarageSelection?,
+    factory: SessionFactory?,
+    vehicle: String?,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
@@ -57,10 +68,30 @@ fun TripHost(modifier: Modifier) {
     val status by ServiceControl.status.collectAsState()
     val launch by ServiceControl.launch.collectAsState()
     val device by ServiceControl.device.collectAsState()
+    var resume by remember(selection) { mutableStateOf<SessionFactory?>(null) }
+    LaunchedEffect(graph, selection, status is RecordingStatus.Idle) {
+        resume = null
+        if (selection != null && status is RecordingStatus.Idle) {
+            try {
+                resume = graph.resumable(selection)?.let { graph.recording(selection, it) }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                // Starting a fresh trip is still subject to the storage checks.
+            }
+        }
+    }
     val actions =
-        remember(context) {
+        remember(context, factory, resume) {
             TripActions(
-                start = { parked -> ServiceControl.start(context, parked) },
+                start = { parked -> ServiceControl.start(context, parked, factory) },
+                resume =
+                    resume?.let { next ->
+                        { parked ->
+                            ServiceControl.start(context, parked, next)
+                            Unit
+                        }
+                    },
                 stop = { ServiceControl.stop() },
                 dismiss = { ServiceControl.acknowledge() },
                 allowBluetooth = { if (Build.VERSION.SDK_INT >= 31) askBluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT) },
@@ -73,7 +104,15 @@ fun TripHost(modifier: Modifier) {
             )
         }
     TripScreen(
-        TripUiState(ServiceControl.ready, status, launch, device, bluetoothGranted, notificationsGranted),
+        TripUiState(
+            ServiceControl.configured && (factory != null || ServiceControl.ready),
+            status,
+            launch,
+            device,
+            bluetoothGranted,
+            notificationsGranted,
+            vehicle,
+        ),
         actions,
         SystemClock::elapsedRealtimeNanos,
         modifier,

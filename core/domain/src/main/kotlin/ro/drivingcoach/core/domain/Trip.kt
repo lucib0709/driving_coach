@@ -16,6 +16,11 @@ interface TripStore {
         events: List<DrivingEvent> = emptyList(),
     )
 
+    fun appendClosingEvents(
+        tripId: String,
+        events: List<DrivingEvent>,
+    ) = Unit
+
     suspend fun checkpoint(
         tripId: String,
         at: Tick,

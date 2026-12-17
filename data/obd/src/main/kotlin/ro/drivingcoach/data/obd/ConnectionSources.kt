@@ -64,6 +64,17 @@ class ConnectionSources(
         )
     }
 
+    private fun liveSource() =
+        ElmTelemetrySource(
+            arbiter,
+            policy(),
+            directory::socket,
+            { id, bytes -> IdentityVault(context).compare(id, bytes) },
+            SystemClock::elapsedRealtimeNanos,
+        )
+
+    fun record(target: SetupTarget) = liveSource().record(target)
+
     fun source(demo: Boolean): SetupSource =
         object : SetupSource {
             override fun observe(target: SetupTarget) =
@@ -83,13 +94,7 @@ class ConnectionSources(
                                 synthetic = true,
                             )
                         } else {
-                            ElmTelemetrySource(
-                                arbiter,
-                                policy(),
-                                directory::socket,
-                                { id, bytes -> IdentityVault(context).compare(id, bytes) },
-                                SystemClock::elapsedRealtimeNanos,
-                            )
+                            liveSource()
                         }
                     source.observe(target).collect { emit(it) }
                 }.buffer(0).flowOn(Dispatchers.IO)

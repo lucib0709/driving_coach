@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
 import ro.drivingcoach.core.domain.RecordingStatus
 
 // Glanceable and non-interactive while driving: elapsed time and source count only. No speed, place or event detail.
@@ -28,6 +29,7 @@ internal object RecordingNotification {
         context: Context,
         status: RecordingStatus,
         startedWallMillis: Long,
+        token: String?,
     ): Notification {
         ensureChannel(context)
         val text =
@@ -56,22 +58,32 @@ internal object RecordingNotification {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             builder.setContentIntent(PendingIntent.getActivity(context, 2, launch, FLAGS))
         }
-        builder.addAction(
-            Notification.Action
-                .Builder(
-                    null,
-                    context.getString(R.string.action_stop),
-                    PendingIntent.getService(context, 1, intent(context, RecordingForegroundService.ACTION_STOP), FLAGS),
-                ).build(),
-        )
+        if (token != null) {
+            builder.addAction(
+                Notification.Action
+                    .Builder(
+                        null,
+                        context.getString(R.string.action_stop),
+                        PendingIntent.getService(context, 1, stopIntent(context, token), FLAGS),
+                    ).build(),
+            )
+        }
         return builder.build()
     }
 
-    // Explicit and immutable, so no other app can redirect or edit it. The service re-checks that a live owner exists.
-    private fun intent(
+    private fun stopIntent(
         context: Context,
-        action: String,
-    ) = Intent(context, RecordingForegroundService::class.java).setAction(action)
+        token: String,
+    ) = Intent(context, RecordingForegroundService::class.java)
+        .setAction(RecordingForegroundService.ACTION_STOP)
+        .setData(
+            Uri
+                .Builder()
+                .scheme("coach")
+                .authority("recording")
+                .appendPath(token)
+                .build(),
+        ).putExtra(RecordingForegroundService.EXTRA_TOKEN, token)
 
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 }
