@@ -60,7 +60,7 @@ jobs:
   build:
     needs: [checks, emulator]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -68,9 +68,10 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Package, rebuild offline and audit
         run: |
-          # Plugin markers occasionally fail to resolve on hosted runners. Retry the online build a bounded number of times.
+          # Plugin markers occasionally fail to resolve on hosted runners, and a stalled network call once hung an attempt for 30 minutes.
+          # Retry the online build a bounded number of times, and bound each attempt so a stall fails fast.
           for attempt in 1 2 3; do
-            ./gradlew clean :app:assembleDebug :app:assembleRelease && break
+            timeout --kill-after=30 720 ./gradlew clean :app:assembleDebug :app:assembleRelease && break
             if [ "$attempt" = 3 ]; then exit 1; fi
             echo "Online build attempt $attempt failed; retrying"
             sleep 20

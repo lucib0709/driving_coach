@@ -350,3 +350,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - API 36 keeps the offline gate unchanged. The `build` job's offline APK rebuild and `verifyOfflineApk` audit are unchanged.
 - Consequence: the API 26 job proves the UI and tests, not offline behaviour. Offline proof for 002.3 exists only on API 36.
 - Hosted result for this commit: pending the CI run that follows this entry.
+
+## B42 · 002.3 hosted run 49986521010 · 2026-12-17
+
+- Run 49986521010 (commit `1c45f58`, owner waiver): API 26 passed with the waiver and the full suite ran. Its first `checks` failure was the same transient KSP plugin-resolution error seen before. Rerunning the failed jobs made `checks` pass.
+- The first API 36 failure was `duplicateNicknamesAreFlagged`: the editor was still open 30 s after the second save, with no error message shown. The rerun of API 36 passed, so this is treated as an emulator timing flake. It is not a logic bug, and the save path returns `Saved` for case-only nickname changes.
+- The `build` job then hung for about 30 minutes inside the online Gradle step and hit the 35-minute job timeout. No attempt finished, so `build` had never completed on this branch. The fix: each online attempt is bounded by `timeout 720` (12 minutes), and the job timeout is raised to 50 minutes so three bounded attempts plus the offline rebuild still fit.
+- Still open: `checks` has no retry for the transient KSP plugin error. The `build` job retries it, but `checks` does not.
