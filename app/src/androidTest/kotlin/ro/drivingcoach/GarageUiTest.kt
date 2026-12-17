@@ -58,6 +58,20 @@ class GarageUiTest {
     }
 
     @Test
+    fun pickerCancellationReturnsToTheSameVehicleWithoutStartingSetup() {
+        save(catalogId = "generic-obd2", nickname = "Synthetic", engine = null)
+        val id = owned().single()
+        tap("owned-$id")
+        compose.waitUntil(30_000) { exists(hasTestTag("confirm-identity")) }
+        tap("confirm-identity")
+        tap("adapter-setup")
+        compose.onNodeWithTag("connection").assertIsDisplayed()
+        compose.onNodeWithTag("close-connection").performScrollTo().performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("catalog")) }
+        assertEquals(listOf(id), owned())
+    }
+
+    @Test
     fun everySeedAndGenericIsReachable() {
         listOf(
             "audi-a4-b9-2017-20-tdi",

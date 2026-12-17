@@ -17,7 +17,6 @@
     <string name="identity_confirmed">Identity confirmed</string>
     <string name="confirm_identity">Confirm this car</string>
     <string name="adapter_setup">Continue to adapter setup</string>
-    <string name="adapter_unavailable">Adapter setup is not part of this build yet.</string>
     <string name="catalog_unavailable">The vehicle catalog could not be verified.</string>
     <string name="editor_title">Vehicle details</string>
     <string name="field_market">Market (optional)</string>

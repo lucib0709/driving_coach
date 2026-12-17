@@ -31,6 +31,13 @@ class ArchitectureTest(unittest.TestCase):
         with patch.dict(EDGES, {DOMAIN: {APPLICATION}}), self.assertRaisesRegex(ValueError, "cycle"):
             verify_graph({APPLICATION: module(DOMAIN), DOMAIN: module(APPLICATION)})
 
+    def test_only_checked_classic_transport(self):
+        for source in ["import android.bluetooth.BluetoothSocket", "wire.write(frame)", "radio.startDiscovery()"]:
+            with self.assertRaises(ValueError):
+                verify_source(":data:obd", source, "PollScheduler.kt")
+        with self.assertRaises(ValueError):
+            verify_source(":data:obd", "radio.cancelDiscovery()", "ClassicSocket.kt")
+
     def test_imports_and_qualified_access(self):
         for source in ["import androidx.room.Dao as Local", "android.bluetooth.BluetoothSocket()",
                        "val db = ro.drivingcoach.data.storage.TripDao()"]:
@@ -50,6 +57,13 @@ class OfflineTest(unittest.TestCase):
         ET.SubElement(self.root, "uses-permission", {ANDROID + "name": "android.permission.INTERNET"})
         with self.assertRaisesRegex(ValueError, "Unexpected permission"):
             verify_manifest(self.root, "ro.drivingcoach")
+
+    def test_no_discovery_or_unbounded_legacy_bluetooth(self):
+        for name in ("BLUETOOTH_SCAN", "BLUETOOTH_ADMIN", "BLUETOOTH", "ACCESS_FINE_LOCATION"):
+            item = ET.SubElement(self.root, "uses-permission", {ANDROID + "name": "android.permission." + name})
+            with self.assertRaises(ValueError):
+                verify_manifest(self.root, "ro.drivingcoach")
+            self.root.remove(item)
 
     def test_backup(self):
         self.root.find("application").set(ANDROID + "allowBackup", "true")

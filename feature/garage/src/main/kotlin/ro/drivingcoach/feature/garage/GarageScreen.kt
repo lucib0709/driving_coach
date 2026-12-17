@@ -44,13 +44,13 @@ import ro.drivingcoach.core.domain.VehicleInstance
 fun GarageScreen(
     store: GarageStore,
     modifier: Modifier = Modifier,
+    openConnection: () -> Unit,
 ) {
     val state by store.state.collectAsState()
     var editingCatalogId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingVehicleId by rememberSaveable { mutableStateOf<String?>(null) }
     var transitionNeeded by rememberSaveable { mutableStateOf(false) }
     var outcomeMessage by remember { mutableStateOf<Int?>(null) }
-    var adapterRequested by rememberSaveable { mutableStateOf(false) }
 
     val garage = state.garage
     val editingVehicle = garage?.vehicles?.firstOrNull { it.id.value == editingVehicleId }
@@ -99,8 +99,7 @@ fun GarageScreen(
                             confirmed = state.confirmedVehicle == garage.selection.vehicleId,
                             ready = store.adapterSetupReady(),
                             onConfirm = { store.confirmIdentity() },
-                            onAdapterSetup = { adapterRequested = true },
-                            requested = adapterRequested,
+                            onAdapterSetup = openConnection,
                         )
                     }
                 }
@@ -229,7 +228,6 @@ private fun CatalogCard(
 private fun IdentityPanel(
     confirmed: Boolean,
     ready: Boolean,
-    requested: Boolean,
     onConfirm: () -> Unit,
     onAdapterSetup: () -> Unit,
 ) {
@@ -247,7 +245,6 @@ private fun IdentityPanel(
                 Text(stringResource(R.string.adapter_setup))
             }
         }
-        if (requested) Text(stringResource(R.string.adapter_unavailable))
     }
 }
 

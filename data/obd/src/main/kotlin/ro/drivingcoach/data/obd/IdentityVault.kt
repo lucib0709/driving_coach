@@ -1,0 +1,57 @@
+package ro.drivingcoach.data.obd
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import ro.drivingcoach.core.domain.IdentityEvidence
+import ro.drivingcoach.core.domain.InstanceId
+import java.security.KeyStore
+import java.security.MessageDigest
+import javax.crypto.KeyGenerator
+import javax.crypto.Mac
+import javax.crypto.SecretKey
+
+internal class IdentityVault(
+    context: Context,
+) {
+    private val preferences = context.getSharedPreferences("vehicle_checks", Context.MODE_PRIVATE)
+
+    // Called only for a separately consented, parked, positive single-record response.
+    fun compare(
+        vehicle: InstanceId,
+        bytes: ByteArray,
+    ): IdentityEvidence {
+        val alias = "coach-identity-v1"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key =
+            store.getKey(alias, null) as? SecretKey ?: KeyGenerator
+                .getInstance(
+                    KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
+                    "AndroidKeyStore",
+                ).run {
+                    init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN).build())
+                    generateKey()
+                }
+        val digest =
+            Mac.getInstance("HmacSHA256").run {
+                init(key)
+                update(vehicle.value.toByteArray())
+                doFinal(bytes)
+            }
+        val saved = preferences.getString(vehicle.value, null)
+        if (saved == null) {
+            check(preferences.edit().putString(vehicle.value, Base64.encodeToString(digest, Base64.NO_WRAP)).commit())
+            return IdentityEvidence.ENROLLED
+        }
+        return if (MessageDigest.isEqual(
+                digest,
+                Base64.decode(saved, Base64.NO_WRAP),
+            )
+        ) {
+            IdentityEvidence.MATCH
+        } else {
+            IdentityEvidence.MISMATCH
+        }
+    }
+}

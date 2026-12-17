@@ -17,7 +17,6 @@
     <string name="identity_confirmed">Identitate confirmată</string>
     <string name="confirm_identity">Confirmă această mașină</string>
     <string name="adapter_setup">Continuă la configurarea adaptorului</string>
-    <string name="adapter_unavailable">Configurarea adaptorului nu face parte încă din această versiune.</string>
     <string name="catalog_unavailable">Catalogul de vehicule nu a putut fi verificat.</string>
     <string name="editor_title">Detalii vehicul</string>
     <string name="field_market">Piață (opțional)</string>

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version","connectMillis","firstReplyMillis","replyMillis","idleMillis"],
+  "properties": {
+    "version": {"const": 1},
+    "connectMillis": {"type":"integer","minimum":50,"maximum":30000},
+    "firstReplyMillis": {"type":"integer","minimum":50,"maximum":30000},
+    "replyMillis": {"type":"integer","minimum":50,"maximum":30000},
+    "idleMillis": {"type":"integer","minimum":50,"maximum":250}
+  }
+}

@@ -19,7 +19,7 @@ EDGES = {
     )},
 }
 EDGES[":app"] = set(EDGES) - {REPLAY}
-JVM = {DOMAIN, APPLICATION, ":core:analytics", REPLAY, ":data:vehiclecatalog", ":data:obd"}
+JVM = {DOMAIN, APPLICATION, ":core:analytics", REPLAY, ":data:vehiclecatalog"}
 COMMON = {"org.jetbrains.kotlin", "org.jetbrains.kotlinx", "org.jetbrains", "org.jetbrains.kotlin.plugin.compose"}
 UI = {"androidx.activity", "androidx.lifecycle", "androidx.navigation", "androidx.core",
       "androidx.compose", "androidx.compose.ui", "androidx.compose.runtime",
@@ -74,7 +74,7 @@ def verify_graph(graph):
         visit(module, [])
 
 
-def verify_source(module, source):
+def verify_source(module, source, filename=None):
     forbidden = []
     if module in JVM:
         forbidden += [r"androidx?\.", r"java\.(sql|net)\.", r"javax\.sql\."]
@@ -84,6 +84,12 @@ def verify_source(module, source):
         forbidden += [r"android\.(bluetooth|database|hardware|location|provider)\.",
                       r"androidx\.room\.", r"java\.(io|net|nio\.file)\.", r"kotlin\.io\.path\.",
                       r"(getSharedPreferences|openFileOutput|getDatabasePath|contentResolver)\b"]
+    if module == ":data:obd":
+        if filename != "ClassicSocket.kt":
+            forbidden.append(r"android\.bluetooth\.|createRfcommSocket|outputStream\b")
+        if filename not in {"CheckedTransport.kt", "SessionArbiter.kt", "ClassicSocket.kt"}:
+            forbidden.append(r"\w+\s*\.\s*write\s*\(")
+        forbidden.append(r"startDiscovery|cancelDiscovery|createInsecureRfcommSocketToServiceRecord|createBond|BluetoothLeScanner")
     if module != ":data:obd":
         forbidden.append(r"android\.bluetooth\.")
     if module != ":data:storage":
@@ -103,7 +109,7 @@ if __name__ == "__main__":
         for file in root.glob("**/*"):
             if file.suffix in {".kt", ".java"} and file.relative_to(root).parts[0] not in {"test", "androidTest"}:
                 try:
-                    verify_source(module, file.read_text())
+                    verify_source(module, file.read_text(), file.name)
                 except ValueError as error:
                     raise SystemExit(f"{file}: {error}") from error
     print(f"Checked {len(graph)} modules")

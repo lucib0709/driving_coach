@@ -5,10 +5,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.application.GarageService
 import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.TripRevisions
+import ro.drivingcoach.data.obd.ConnectionSources
+import ro.drivingcoach.data.obd.SessionArbiter
 import ro.drivingcoach.data.storage.CheckpointWriter
 import ro.drivingcoach.data.storage.CoachDatabase
 import ro.drivingcoach.data.storage.RecoveryReader
@@ -31,7 +34,10 @@ class AppGraph(
 
     private val database = CoachDatabase.open(context)
 
-    val garageService = GarageService(RoomGarageRepository(database), catalog)
+    private val repository = RoomGarageRepository(database)
+    private val sources = ConnectionSources(context, arbiter)
+    val garageService = GarageService(repository, catalog)
+    val connection = ConnectVehicle(repository, catalog, repository, sources.directory, sources.source(false), sources.source(true))
 
     private val policy by lazy {
         context.assets
@@ -57,6 +63,7 @@ class AppGraph(
 
     // Activity recreation during recording must never interrupt the service's live session.
     private companion object {
+        val arbiter = SessionArbiter()
         val startup = Mutex()
         var recovered: List<InterruptedTrip>? = null
     }

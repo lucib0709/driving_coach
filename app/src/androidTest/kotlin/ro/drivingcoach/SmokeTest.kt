@@ -59,6 +59,14 @@ class SmokeTest {
     fun syntheticDemoIsIsolated() {
         compose.onNodeWithTag("demo").performScrollTo().performClick()
         compose.onNodeWithTag("synthetic").assertIsDisplayed()
+        compose.waitUntil(30_000) {
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText("38 → — → 41 km/h"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("start").performScrollTo().assertIsDisplayed()
     }

@@ -24,7 +24,7 @@ sealed interface ElmOutcome {
 
         override fun hashCode(): Int = responses.entries.fold(0) { acc, (k, v) -> acc + (k?.hashCode() ?: 0) * 31 + v.contentHashCode() }
 
-        override fun toString(): String = "Positive(${responses.mapValues { it.value.joinToString(" ") { b -> "%02X".format(b) } }})"
+        override fun toString(): String = "Positive(responders=${responses.size})"
     }
 
     data object NoData : ElmOutcome

@@ -25,7 +25,10 @@ def verify_manifest(root, package):
     for item in root:
         if item.tag.startswith("uses-permission"):
             name = item.get(ANDROID + "name")
-            require(name == package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", f"Unexpected permission {name}")
+            require(name in {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "android.permission.BLUETOOTH",
+                             "android.permission.BLUETOOTH_CONNECT"}, f"Unexpected permission {name}")
+            if name == "android.permission.BLUETOOTH":
+                require(item.get(ANDROID + "maxSdkVersion") == "30", "Unbounded legacy Bluetooth")
     app = root.find("application")
     for key in ["allowBackup", "usesCleartextTraffic"]:
         require(app.get(ANDROID + key) == "false", key)
@@ -50,7 +53,10 @@ def check_apk(variant, apk):
     require("android.permission.INTERNET" not in tree, "Network permission")
     require(re.search(r":allowBackup\([^)]+\)=false", tree), "Backup allowed")
     require(re.search(r":usesCleartextTraffic\([^)]+\)=false", tree), "Cleartext enabled")
-    require(tree.count("E: uses-permission") == 1, "Unexpected APK permissions")
+    require(tree.count("E: uses-permission") == 3, "Unexpected APK permissions")
+    for permission in ["android.permission.BLUETOOTH", "android.permission.BLUETOOTH_CONNECT",
+                       package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]:
+        require(f'="{permission}"' in tree, "Missing expected permission")
     with ZipFile(apk) as archive:
         for path in archive.namelist():
             require(not path.lower().endswith((".jks", ".keystore", ".p12", ".pem", ".key", ".db", ".csv")),

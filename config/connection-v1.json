@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "connectMillis": 12000,
+  "firstReplyMillis": 12000,
+  "replyMillis": 3000,
+  "idleMillis": 100
+}

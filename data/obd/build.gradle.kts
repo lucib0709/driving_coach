@@ -1,8 +1,18 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
 }
 
-// Pure protocol core. Android Bluetooth adapters live in a separate module so this stays host-testable.
+android {
+    namespace = "ro.drivingcoach.data.obd"
+    compileSdk = 36
+    defaultConfig { minSdk = 26 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
 dependencies {
     implementation(libs.coroutines.core)
     implementation(project(":core:domain"))

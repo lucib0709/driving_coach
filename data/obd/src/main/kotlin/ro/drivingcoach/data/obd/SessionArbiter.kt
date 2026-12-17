@@ -1,5 +1,7 @@
 package ro.drivingcoach.data.obd
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ro.drivingcoach.core.domain.LeaseMode
@@ -30,10 +32,25 @@ class SessionArbiter {
 
     suspend fun revoke(lease: SessionLease) {
         mutex.withLock {
-            if (active?.id == lease.id) {
+            if (active === lease) {
                 active = null
                 generation++
             }
+        }
+    }
+
+    internal suspend fun setup(
+        lease: SessionLease,
+        read: SetupRead,
+        parked: Boolean,
+        consent: Boolean,
+        wire: RawObdWire,
+    ) {
+        mutex.withLock {
+            currentCoroutineContext().ensureActive()
+            check(active === lease && lease.mode == LeaseMode.FOREGROUND_SETUP && parked)
+            check(read != SetupRead.IDENTITY || consent)
+            wire.write((read.command + "\r").toByteArray(Charsets.US_ASCII))
         }
     }
 
@@ -46,8 +63,9 @@ class SessionArbiter {
         write: suspend () -> T,
     ): GuardOutcome<T> =
         mutex.withLock {
+            currentCoroutineContext().ensureActive()
             val current = active
-            if (current == null || current.id != lease.id || current != lease) {
+            if (current == null || current !== lease) {
                 return@withLock GuardOutcome.Denied("lease is not the active lease")
             }
             val authority = ReadAuthority(generation, allowedPurposes, parkedConfirmed)

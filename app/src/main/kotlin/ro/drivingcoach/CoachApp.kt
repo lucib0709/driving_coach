@@ -40,9 +40,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import ro.drivingcoach.core.application.ConnectVehicle
 import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.designsystem.CoachTheme
 import ro.drivingcoach.core.designsystem.Panel
+import ro.drivingcoach.core.domain.GarageSelection
+import ro.drivingcoach.core.domain.Reading
+import ro.drivingcoach.core.domain.Signal
 import ro.drivingcoach.feature.garage.GarageScreen
 import ro.drivingcoach.feature.garage.GarageStore
 
@@ -74,14 +78,26 @@ fun CoachApp(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     val garage = remember(graph) { GarageStore(graph.garageService, scope) }
 
+    var connecting by remember { mutableStateOf<Pair<GarageSelection, String>?>(null) }
+    val selected = connecting
+    val closeConnection = {
+        connecting = null
+        garage.reload()
+    }
     CoachTheme(theme) {
-        BackHandler(enabled = demo || tab != Tab.GARAGE) {
-            if (demo) demo = false else tab = Tab.GARAGE
+        BackHandler(enabled = selected != null || demo || tab != Tab.GARAGE) {
+            if (selected != null) {
+                closeConnection()
+            } else if (demo) {
+                demo = false
+            } else {
+                tab = Tab.GARAGE
+            }
         }
         Scaffold(
             topBar = { journalMessage?.let { Text(stringResource(it), Modifier.padding(24.dp)) } },
             bottomBar = {
-                if (!intro && !demo) {
+                if (!intro && !demo && selected == null) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         Tab.entries.forEach { item ->
                             NavigationBarItem(
@@ -98,9 +114,15 @@ fun CoachApp(graph: AppGraph) {
         ) { padding ->
             val area = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)
             when {
-                demo -> Demo(area) { demo = false }
+                selected != null -> PermissionHost(graph.connection, selected.first, selected.second, area, closeConnection)
+                demo -> Demo(area, graph.connection) { demo = false }
                 intro -> Welcome(area, { intro = false }, { demo = true })
-                tab == Tab.GARAGE -> GarageScreen(garage, area)
+                tab == Tab.GARAGE ->
+                    GarageScreen(garage, area) {
+                        val current = garage.state.value.garage ?: return@GarageScreen
+                        val car = current.vehicles.singleOrNull { it.id == current.selection.vehicleId } ?: return@GarageScreen
+                        if (garage.adapterSetupReady()) connecting = current.selection to (car.nickname ?: car.catalogId)
+                    }
                 else ->
                     LazyColumn(area, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         item { Heading(stringResource(tab.title)) }
@@ -162,14 +184,36 @@ private fun Welcome(
 @Composable
 private fun Demo(
     modifier: Modifier,
+    connection: ConnectVehicle,
     close: () -> Unit,
 ) {
+    var values by remember { mutableStateOf(emptyList<String>()) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(connection) {
+        try {
+            connection.demo().collect { frame ->
+                val speed = frame.readings[Signal.SPEED] as? Reading.Measured
+                values = values + (speed?.value?.toInt()?.toString() ?: "—")
+            }
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
     LazyColumn(modifier.testTag("synthetic"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Heading(stringResource(R.string.synthetic)) }
         item {
             Panel {
                 Text(stringResource(R.string.demo_caption))
-                Text(stringResource(R.string.demo_samples), style = MaterialTheme.typography.titleLarge)
+                if (failed) Text(stringResource(R.string.demo_error))
+                if (values.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.demo_samples, values.joinToString(" → ")),
+                        modifier = Modifier.testTag("demo-readings"),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
                 Text(stringResource(R.string.demo_gap))
             }
         }

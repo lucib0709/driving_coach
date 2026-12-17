@@ -6,13 +6,17 @@ import ro.drivingcoach.core.domain.Garage
 import ro.drivingcoach.core.domain.GarageRepository
 import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.InstanceId
+import ro.drivingcoach.core.domain.LinkException
+import ro.drivingcoach.core.domain.LinkFailure
 import ro.drivingcoach.core.domain.LocalDriver
+import ro.drivingcoach.core.domain.SelectionBinder
 import ro.drivingcoach.core.domain.SelectionRevision
 import ro.drivingcoach.core.domain.VehicleInstance
 
 class RoomGarageRepository(
     private val db: CoachDatabase,
-) : GarageRepository {
+) : GarageRepository,
+    SelectionBinder {
     private val dao = db.garage()
 
     override suspend fun snapshot(): Garage =
@@ -60,6 +64,22 @@ class RoomGarageRepository(
             }
         }
     }
+
+    override suspend fun currentSelection(): GarageSelection? = dao.selection()?.toDomain()
+
+    override suspend fun bind(
+        expected: GarageSelection,
+        adapter: AdapterBinding,
+        atMillis: Long,
+    ): GarageSelection =
+        db.withTransaction {
+            if (dao.selection()?.toDomain() != expected) throw LinkException(LinkFailure.SELECTION)
+            val existing = dao.adapter(adapter.id)
+            if (existing != null && existing.routingId != adapter.routingId) throw LinkException(LinkFailure.SELECTION)
+            if (existing == null) dao.upsertAdapter(adapter.toEntity())
+            if (expected.adapterId != adapter.id) writeSelection(expected.vehicleId, expected.driverId, adapter.id, atMillis)
+            checkNotNull(dao.selection()).toDomain()
+        }
 
     override suspend fun saveAdapter(adapter: AdapterBinding) {
         dao.upsertAdapter(adapter.toEntity())
