@@ -287,3 +287,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - SmokeTest: its wait for the Audi seed did not see the row below the owned-vehicles section. It now scrolls to the seed instead.
 - API 26 failed the offline gate again (`Active default network: 101`).
 - Local: ktlint and the androidTest compile pass. Hosted results pending.
+
+## B31 · 002.3 hosted run 49946419665 · 2026-12-17
+
+- `checks` passed. `emulator (36)` passed: all 17 instrumented tests on API 36, including the 9 `GarageUiTest` cases, `SmokeTest`, and `GarageRepositoryTest`.
+- `emulator (26)` failed the offline gate (`Active default network: 101`) before any test ran. This is the same flake seen on earlier runs, not a test failure. Rerun requested for the failed job.
+- 002.3 is hosted-verified on API 36 only, pending an API 26 pass.
