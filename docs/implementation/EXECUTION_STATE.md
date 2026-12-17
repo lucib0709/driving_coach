@@ -267,3 +267,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - The privacy checkbox stayed `Off` after its tap, and the cancel tap did not close the editor. Taps inside the editor do not register reliably. Likely cause: the scroll is applied on a later frame, so the click uses the node's pre-scroll position. Fix: wait for idle after scrolling, then tap.
 - API 26 failed the offline gate again (`Active default network: 101`). The setup script now re-issues the best-effort Wi-Fi and data disables every 10 s during the 90 s gate wait. The gate itself is unchanged.
 - Local: ktlint and the androidTest compile pass. Hosted emulator results pending.
+
+## B28 · 002.3 hosted run 49938598178 · 2026-12-17
+
+- Taps inside the editor now register: the privacy checkbox ticks and the cancel test passes on API 36.
+- The editor closes after save, but no vehicle card appears. The store reload may be failing and showing the catalog-error state, which hides the list. The save helper now reports the screen snapshot if the card never appears.
+- API 26 failed the offline gate again (`Active default network: 101`) even with the disables re-issued every 10 s. Flaky on this image; not yet resolved.

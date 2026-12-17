@@ -145,6 +145,8 @@ class GarageUiTest {
         tap("save")
         val closed = runCatching { compose.waitUntil(10_000) { !exists(hasTestTag("save")) } }
         assertTrue("editor still open after save: ${snapshot()}", closed.isSuccess)
+        val listed = runCatching { compose.waitUntil(10_000) { owned().isNotEmpty() } }
+        assertTrue("saved vehicle not listed: ${snapshot()}", listed.isSuccess)
     }
 
     // The garage is one lazy list. Rows and editor fields outside the viewport are not composed,
