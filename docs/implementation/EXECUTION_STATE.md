@@ -375,3 +375,8 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Run 49996523412 on `495f18f`: `checks` passed and API 36 passed all 17 tests. API 26 ran 16 of 17 tests and failed `SmokeTest.catalogAndNavigationSurviveRecreation` after 30 s. The "Add a vehicle" heading never appeared, even with the longer wait.
 - Diagnosis: `SmokeTest` did not clear the database. Garage tests run earlier can leave vehicles behind. The catalog heading sits after the owned vehicles, so it falls below the fold and is not composed. The API 36 run likely ran this test first, on an empty database.
 - Fix: `SmokeTest` now uses the same per-test database reset as `GarageUiTest`. Local `:app:compileDebugAndroidTestKotlin` passes offline. The hosted result for this change is in the next entry.
+
+## B46 · 002.3 hosted run 49997754933 (commit 8d24c64) · 2026-12-17
+
+- Result: all jobs passed. `checks` success, `emulator (36)` success (all 17 instrumented tests), `emulator (26)` success (all 17 instrumented tests, offline gate waived by owner decision, so this run has no offline proof), `build` success, `verify-download` success (APK smoke test on a clean emulator).
+- 002.3 status: hosted-verified on API 36 with the offline gate. Hosted-verified on API 26 without offline proof, per the owner waiver in B41. Field verification and locale-change UI test are still open (see B18–B19 gaps). Not claimed as physical or on-road validation.
