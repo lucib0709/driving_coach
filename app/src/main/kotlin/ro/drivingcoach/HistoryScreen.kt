@@ -34,13 +34,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ro.drivingcoach.core.application.BuildTripReport
 import ro.drivingcoach.core.application.CompareTrips
 import ro.drivingcoach.core.application.HistoryFilter
+import ro.drivingcoach.core.application.SelectTips
 import ro.drivingcoach.core.designsystem.Panel
 import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.EventType
+import ro.drivingcoach.core.domain.ObservationKey
 import ro.drivingcoach.core.domain.RecordedEvents
+import ro.drivingcoach.core.domain.ReportObservation
 import ro.drivingcoach.core.domain.RuleSet
 import ro.drivingcoach.core.domain.ScoreFigures
 import ro.drivingcoach.core.domain.ScoreRevision
@@ -343,6 +347,13 @@ private fun ReportEvidence(
     val exposure = if (evidence == null) null else ScoreRescoring.exposure(summary, evidence)
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         failed?.let { Text(stringResource(it)) }
+        if (evidence != null && rules != null) {
+            val facts = BuildTripReport.build(summary, evidence, figures, ScoreRescoring.limits(rules))
+            Text(stringResource(R.string.report_experimental), Modifier.testTag("report-experimental"))
+            val minutes = (facts.observedSeconds ?: 0.0) / 60.0
+            Text(stringResource(R.string.report_overview, minutes, facts.observedKm ?: 0.0, facts.qualifiedKm ?: 0.0))
+            SelectTips.select(facts).forEach { Text(observationText(it), Modifier.testTag("report-${it.key.name.lowercase()}")) }
+        }
         val anticipation = figures?.anticipation
         if (anticipation != null) {
             Text(stringResource(R.string.history_anticipation_score, anticipation))
@@ -416,3 +427,27 @@ private fun eventLabel(type: EventType): Int =
 @Composable
 private fun scoreText(figures: ScoreFigures): String =
     figures.anticipation?.let { stringResource(R.string.history_score_value, it) } ?: stringResource(R.string.history_score_none)
+
+@Composable
+private fun observationText(observation: ReportObservation): String {
+    val value = observation.value ?: 0.0
+    return when (observation.key) {
+        ObservationKey.MOST_COMMON_EVENT ->
+            stringResource(
+                R.string.report_most_common_event,
+                stringResource(eventLabel(observation.type ?: EventType.E01)),
+                observation.count ?: 0,
+                value,
+            )
+        ObservationKey.NO_EVENTS_DETECTED -> stringResource(R.string.report_no_events_detected)
+        ObservationKey.SET_ASIDE_BY_REVIEW -> stringResource(R.string.report_set_aside_by_review, observation.count ?: 0)
+        ObservationKey.OVERLAP_COUNTED_ONCE -> stringResource(R.string.report_overlap_counted_once, observation.count ?: 0)
+        ObservationKey.BRAKING_CONTEXT -> stringResource(R.string.report_braking_context)
+        ObservationKey.PARTIAL_COVERAGE -> stringResource(R.string.report_partial_coverage, value)
+        ObservationKey.DATA_UNSUPPORTED -> stringResource(R.string.report_data_unsupported)
+        ObservationKey.DATA_DEGRADED -> stringResource(R.string.report_data_degraded)
+        ObservationKey.DATA_NO_EXPOSURE -> stringResource(R.string.report_data_no_exposure)
+        ObservationKey.DATA_DISTANCE -> stringResource(R.string.report_data_distance, value)
+        ObservationKey.DATA_COVERAGE -> stringResource(R.string.report_data_coverage, value)
+    }
+}

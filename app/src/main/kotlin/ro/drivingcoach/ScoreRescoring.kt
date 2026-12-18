@@ -6,6 +6,7 @@ import ro.drivingcoach.core.analytics.AnnotationLedger
 import ro.drivingcoach.core.analytics.DimensionScore
 import ro.drivingcoach.core.analytics.Exposure
 import ro.drivingcoach.core.analytics.ScoringPipeline
+import ro.drivingcoach.core.application.ReportLimits
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.Rescorer
@@ -17,6 +18,14 @@ import ro.drivingcoach.core.domain.TripSummary
 // Recomputes the experimental anticipation figure from stored events, the pinned rules and the stored exposure.
 // Raw events are never touched. Any condition that makes the figure untrustworthy returns null so history cannot change.
 internal object ScoreRescoring {
+    fun limits(rules: RuleSet) =
+        ReportLimits(
+            "${rules.version}-${rules.digest}",
+            rules.quality.scoreMinEligibleKm,
+            rules.quality.scoreMinMovingTimeCoverage,
+            "speed-experimental-v1",
+        )
+
     fun rescorer(
         rules: RuleSet?,
         summary: TripSummary,

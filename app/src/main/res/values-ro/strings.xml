@@ -151,4 +151,17 @@
     <string name="history_revision_line">Modificarea %1$d (%2$s): anticipare %3$s la %4$s</string>
     <string name="history_score_value">%1$.1f</string>
     <string name="history_score_none">neevaluat</string>
+    <string name="report_most_common_event">Cel mai frecvent eveniment detectat a fost %1$s: %2$d, adică %3$.1f la 100 km de distanță calificată.</string>
+    <string name="report_no_events_detected">Nu a fost detectat niciun eveniment punctat în partea calificată a acestei curse.</string>
+    <string name="report_set_aside_by_review">%1$d evenimente detectate au fost puse deoparte de revizuirea ta. Rămân în înregistrare.</string>
+    <string name="report_overlap_counted_once">%1$d evenimente suprapuse au fost numărate o singură dată.</string>
+    <string name="report_braking_context">O decelerare poate veni din trafic, din drum sau din frâna de motor ori regenerativă. Aplicația nu poate spune care.</string>
+    <string name="report_partial_coverage">Datele calificate acoperă %1$.0f%% din timpul înregistrat, iar ratele descriu doar acea parte.</string>
+    <string name="report_data_unsupported">Această cursă a fost înregistrată cu un mod sau o versiune de reguli pe care această versiune nu le poate evalua.</string>
+    <string name="report_data_degraded">Înregistrarea a fost întreruptă, parțial expirată sau trunchiată, deci un raport complet nu este posibil.</string>
+    <string name="report_data_no_exposure">Nu s-a înregistrat nicio distanță calificată în mișcare.</string>
+    <string name="report_data_distance">Distanța calificată este sub cei %1$.0f km necesari pentru un scor.</string>
+    <string name="report_data_coverage">Datele calificate acoperă mai puțin de %1$.0f%% din timpul înregistrat.</string>
+    <string name="report_experimental">Experimental. Traficul, drumul și contextul nu sunt cunoscute de aplicație.</string>
+    <string name="report_overview">Înregistrat %1$.0f min, %2$.1f km măsurați, %3$.1f km calificați.</string>
 </resources>

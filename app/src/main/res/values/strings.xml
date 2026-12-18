@@ -152,4 +152,17 @@
     <string name="history_revision_line">Change %1$d (%2$s): anticipation %3$s to %4$s</string>
     <string name="history_score_value">%1$.1f</string>
     <string name="history_score_none">not assessed</string>
+    <string name="report_most_common_event">The most frequent detected event was %1$s: %2$d, or %3$.1f per 100 km of qualified distance.</string>
+    <string name="report_no_events_detected">No scored events were detected in the qualified part of this trip.</string>
+    <string name="report_set_aside_by_review">%1$d detected events were set aside by your review. They stay in the record.</string>
+    <string name="report_overlap_counted_once">%1$d overlapping events were counted once.</string>
+    <string name="report_braking_context">A deceleration event can come from traffic, the road, or engine or regenerative braking. The app cannot tell which.</string>
+    <string name="report_partial_coverage">Qualified data covers %1$.0f%% of the recorded time, and the rates describe only that part.</string>
+    <string name="report_data_unsupported">This trip was recorded with a mode or rule version this build cannot score.</string>
+    <string name="report_data_degraded">The recording was cut short, partly expired or truncated, so a complete report is not possible.</string>
+    <string name="report_data_no_exposure">No qualified moving distance was recorded.</string>
+    <string name="report_data_distance">Qualified distance is below the %1$.0f km needed for a score.</string>
+    <string name="report_data_coverage">Qualified data covers less than %1$.0f%% of the recorded time.</string>
+    <string name="report_experimental">Experimental. Traffic, road and context are not known to the app.</string>
+    <string name="report_overview">Recorded %1$.0f min, %2$.1f km measured, %3$.1f km qualified.</string>
 </resources>
