@@ -296,7 +296,11 @@ class JournalTest : SessionClock {
             assertNull(history.speedTrace("missing"))
             millis += policy.retentionMillis
             relaunch()
-            assertNull(ro.drivingcoach.data.storage.RoomTripHistory(db).speedTrace("trip"))
+            assertNull(
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+                    .speedTrace("trip"),
+            )
         }
 
     @Test
