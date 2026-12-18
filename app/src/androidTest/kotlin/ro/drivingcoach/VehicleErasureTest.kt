@@ -78,8 +78,8 @@ class VehicleErasureTest : SessionClock {
         close: Boolean,
     ) {
         // The writer only opens a trip for the vehicle and adapter currently selected.
-        db.garage().writeSelection(SelectionEntity(1, ++revision, vehicle, null, "adapter"))
-        writer.open(id, vehicle, "adapter")
+        db.garage().writeSelection(SelectionEntity(1, ++revision, vehicle, null, ADAPTER))
+        writer.open(id, vehicle, ADAPTER)
         nanos += 10_000_000
         val sent = elapsed()
         writer.append(
@@ -105,7 +105,7 @@ class VehicleErasureTest : SessionClock {
             val garage = db.garage()
             garage.upsertVehicle(VehicleEntity(CAR_A, "generic-obd2", 7, "a".repeat(64), null, null, null, null, null))
             garage.upsertVehicle(VehicleEntity(CAR_B, "generic-obd2", 7, "a".repeat(64), null, null, null, null, null))
-            garage.upsertAdapter(AdapterEntity("adapter", "synthetic-private", null))
+            garage.upsertAdapter(AdapterEntity(ADAPTER, "00:11:22:33:44:55", null))
             trip("a1", CAR_A, close = true)
             trip("a2", CAR_A, close = true)
             trip("b1", CAR_B, close = true)
@@ -148,3 +148,5 @@ class VehicleErasureTest : SessionClock {
 
 private const val CAR_A = "11111111-1111-4111-8111-11111111111a"
 private const val CAR_B = "11111111-1111-4111-8111-11111111111b"
+
+private const val ADAPTER = "adapter-one-1"
