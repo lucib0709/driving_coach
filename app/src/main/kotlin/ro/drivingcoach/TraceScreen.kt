@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ro.drivingcoach.core.application.DraftExporter
+import ro.drivingcoach.core.application.DraftLabel
+import ro.drivingcoach.core.application.TraceSummary
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,6 +41,8 @@ fun TracePanel(graph: AppGraph) {
     var saved by remember(graph) { mutableStateOf(graph.traceFiles.names()) }
     var message by remember { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf<String?>(null) }
+    var label by remember { mutableStateOf<DraftLabel?>(null) }
+    var viewing by remember { mutableStateOf<Pair<String, TraceSummary?>?>(null) }
 
     fun refresh() {
         frames = graph.trace.snapshot().size
@@ -83,9 +88,23 @@ fun TracePanel(graph: AppGraph) {
         ) { Text(stringResource(R.string.trace_refresh)) }
         OutlinedButton(
             onClick = {
+                val next = label?.ordinal?.plus(1) ?: 0
+                label = DraftLabel.entries.getOrNull(next)
+            },
+            modifier = Modifier.testTag("trace-label"),
+        ) {
+            Text(
+                stringResource(
+                    R.string.trace_label,
+                    label?.let { stringResource(labelName(it)) } ?: stringResource(R.string.trace_label_none),
+                ),
+            )
+        }
+        OutlinedButton(
+            onClick = {
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
                 message =
-                    when (graph.traceFiles.save(graph.trace.snapshot(), stamp)) {
+                    when (graph.traceFiles.save(graph.trace.snapshot(), stamp, label)) {
                         TraceFiles.Saved.OK -> R.string.trace_saved
                         TraceFiles.Saved.EMPTY -> R.string.trace_empty
                         TraceFiles.Saved.TOO_LARGE -> R.string.trace_too_large
@@ -106,6 +125,20 @@ fun TracePanel(graph: AppGraph) {
         if (saved.isNotEmpty()) Text(stringResource(R.string.trace_saved_files))
         saved.forEach { name ->
             Text(name)
+            OutlinedButton(
+                onClick = {
+                    val text = graph.traceFiles.read(name)
+                    viewing = name to text?.let { DraftExporter.parse(it) }?.let { DraftExporter.summary(it) }
+                },
+                modifier = Modifier.testTag("trace-view-$name"),
+            ) { Text(stringResource(R.string.trace_view)) }
+            viewing?.takeIf { it.first == name }?.let { (_, summary) ->
+                if (summary == null) {
+                    Text(stringResource(R.string.trace_unreadable), Modifier.testTag("trace-summary"))
+                } else {
+                    Text(summaryText(summary), Modifier.testTag("trace-summary"))
+                }
+            }
             OutlinedButton(
                 onClick = {
                     pending = name
@@ -131,4 +164,32 @@ fun TracePanel(graph: AppGraph) {
             ) { Text(stringResource(R.string.trace_delete_all)) }
         }
     }
+}
+
+private fun labelName(label: DraftLabel) =
+    when (label) {
+        DraftLabel.ROAD_DRIVE -> R.string.trace_label_road
+        DraftLabel.PARKED -> R.string.trace_label_parked
+        DraftLabel.ADAPTER_CHECK -> R.string.trace_label_adapter
+        DraftLabel.OTHER -> R.string.trace_label_other
+    }
+
+@Composable
+private fun summaryText(summary: TraceSummary): String {
+    val speed =
+        if (summary.speedMean == null) {
+            stringResource(R.string.trace_no_speed)
+        } else {
+            stringResource(R.string.trace_speed, summary.speedMin ?: 0.0, summary.speedMean ?: 0.0, summary.speedMax ?: 0.0)
+        }
+    return stringResource(
+        R.string.trace_summary,
+        summary.frames,
+        summary.durationMillis / 1000.0,
+        summary.ok,
+        summary.noData,
+        summary.timeouts,
+        summary.malformed,
+        summary.notReplayable,
+    ) + " " + speed
 }

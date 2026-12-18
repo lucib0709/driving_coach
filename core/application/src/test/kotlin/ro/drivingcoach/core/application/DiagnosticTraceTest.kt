@@ -85,7 +85,7 @@ class DiagnosticTraceTest {
         val buffer = TraceBuffer()
         buffer.record(speed(0))
         val json = DraftExporter.json(buffer.snapshot())
-        assertTrue(""""verified":false""" in json && """"version":1""" in json)
+        assertTrue(""""verified":false""" in json && """"version":2""" in json)
         assertTrue(DraftExporter.intact(json))
         assertFalse(DraftExporter.intact(json.replace("\"value\":50.0", "\"value\":51.0")))
         assertFalse(DraftExporter.intact(json.replace("\"verified\":false", "\"verified\":true")))
@@ -127,5 +127,57 @@ class DiagnosticTraceTest {
         buffer.pause()
         observer.polled(StandardRead.VEHICLE_SPEED, Reading.Measured(50.0), 6_000, 30)
         assertEquals(5, buffer.snapshot().size)
+    }
+
+    @Test
+    fun labelsAreFixedAndCoveredByTheDigestAndDraftsParseBackExactly() {
+        val buffer = TraceBuffer()
+        listOf(10.0, 20.0, 30.0).forEachIndexed { i, v ->
+            buffer.recordPoll(
+                StandardRead.VEHICLE_SPEED,
+                Reading.Measured(v),
+                1_000L + i * 500,
+                25,
+            )
+        }
+        buffer.recordPoll(StandardRead.ENGINE_RPM, Reading.Measured(900.0), 2_100, 25)
+        buffer.recordPoll(StandardRead.VEHICLE_SPEED, Reading.Missing(MissingReason.TIMEOUT), 2_500, 900)
+        val frames = buffer.snapshot()
+        val json = DraftExporter.json(frames, DraftLabel.ROAD_DRIVE)
+        assertTrue(DraftExporter.intact(json))
+        assertEquals(DraftLabel.ROAD_DRIVE, DraftExporter.label(json))
+        assertNull(DraftExporter.label(DraftExporter.json(frames)))
+        assertFalse(DraftExporter.intact(json.replace("ROAD_DRIVE", "PARKED")))
+        assertEquals(frames, DraftExporter.parse(json))
+        assertEquals(frames, DraftExporter.parse(DraftExporter.json(frames)))
+        assertEquals(emptyList<TraceFrame>(), DraftExporter.parse(DraftExporter.json(emptyList())))
+        val tampered = json.replace("\"t\":0", "\"t\":1")
+        assertNull(DraftExporter.parse(tampered))
+        assertNull(DraftExporter.parse("not json"))
+    }
+
+    @Test
+    fun summaryCountsStatusesAndSpeedWithoutInventingValues() {
+        val buffer = TraceBuffer()
+        listOf(10.0, 20.0, 30.0).forEachIndexed { i, v ->
+            buffer.recordPoll(
+                StandardRead.VEHICLE_SPEED,
+                Reading.Measured(v),
+                1_000L + i * 500,
+                25,
+            )
+        }
+        buffer.recordPoll(StandardRead.ENGINE_RPM, Reading.Measured(900.0), 2_100, 25)
+        buffer.recordPoll(StandardRead.VEHICLE_SPEED, Reading.Missing(MissingReason.TIMEOUT), 2_500, 900)
+        val summary = DraftExporter.summary(buffer.snapshot())
+        assertEquals(5, summary.frames)
+        assertEquals(1_500L, summary.durationMillis)
+        assertEquals(4, summary.ok)
+        assertEquals(1, summary.timeouts)
+        assertEquals(1, summary.notReplayable)
+        assertEquals(10.0, summary.speedMin!!, 0.0)
+        assertEquals(30.0, summary.speedMax!!, 0.0)
+        assertEquals(20.0, summary.speedMean!!, 0.0)
+        assertNull(DraftExporter.summary(emptyList()).speedMean)
     }
 }

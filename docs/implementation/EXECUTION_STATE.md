@@ -28,7 +28,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
 | 004.1 | IN_PROGRESS | H2 H3 | B65 |
 | 004.2 | IN_PROGRESS | H3 | B59 |
-| 004.3 | IN_PROGRESS | H3 H7 | B59 B67 B68 |
+| 004.3 | IN_PROGRESS | H3 H7 | B59 B67 B68 B69 |
 | 004.4 | IN_PROGRESS | H3 | B59 |
 | 005.1 | SOFTWARE_READY | H5 | B47–B49 |
 | 005.2 | SOFTWARE_READY | none | B53–B54 |
@@ -530,5 +530,15 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - `Redactor.fromReading` applies the same policy as the byte path: only vehicle speed keeps its number, other readings keep status and timing and are marked unreplayable. `TraceBuffer.recordPoll` and `observer()` feed it, and the buffer is now synchronized because the poll thread and the screen use it together.
 - App: capture is off by default, never persisted and held process-wide. A Developer Mode panel shows counts, saves a draft to private storage, clears frames, exports a saved draft through the system document picker and deletes drafts. `TraceFiles` writes through a temporary file, never overwrites, caps size (1 MiB) and count (10, oldest removed), and refuses to read a file whose integrity digest no longer matches. EN and RO strings.
 - Tests: one new JVM test (poll mapping, pause) and four new instrumented tests for `TraceFiles`. The picker itself is not automated.
-- Not done: profile-draft annotations, a replay screen over saved drafts, the locale-change UI test. No diagnostic request is sent by any of this and no profile is changed.
+- Hosted result of B68: [run 50235761677](https://github.com/lucib0709/driving_coach/actions/runs/50235761677) on `deb0680` passed every job. The first push (`76a618f`) failed one new test because drafts with a collision suffix sorted in the wrong order; fixed by sorting on the name without its extension.
+- Not done: profile-draft annotations, a replay screen over saved drafts, the locale-change UI test (see B69 for the first two). No diagnostic request is sent by any of this and no profile is changed.
 - Local strict gate passed (tools tests, ktlint, architecture, profiles, analytics, JVM tests, replay, lint, debug and release builds, offline APK and bundled-asset checks, androidTest compile).
+
+## B69 · Draft labels and offline draft summary · 2026-12-18
+
+- Draft format is now version 2. A draft may carry one label from a fixed set (`ROAD_DRIVE`, `PARKED`, `ADAPTER_CHECK`, `OTHER`), never free text, so an annotation cannot hold a name, plate or identifier. The integrity digest now covers the label as well as the frames, so changing either is detected. There are no deployed version 1 drafts.
+- `DraftExporter.parse` reads frames back only from an intact draft and refuses the whole file if any row does not match the exact shape. `DraftExporter.summary` counts statuses and gives speed minimum, mean and maximum. Neither touches a transport, a vehicle profile or any registry.
+- The Developer Mode panel gained a label button and a View summary action per saved draft; an unreadable or changed draft shows a plain refusal. EN and RO strings.
+- Tests: two JVM tests (label and parse round trip with tamper checks, summary figures) and one instrumented test.
+- Not done: the locale-change UI test (API 33 and later only) and anything that needs the adapter or a drive.
+- Local strict gate passed.

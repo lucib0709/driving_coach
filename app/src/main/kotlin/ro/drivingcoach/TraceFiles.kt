@@ -1,6 +1,7 @@
 package ro.drivingcoach
 
 import ro.drivingcoach.core.application.DraftExporter
+import ro.drivingcoach.core.application.DraftLabel
 import ro.drivingcoach.core.application.TraceFrame
 import java.io.File
 
@@ -20,9 +21,10 @@ class TraceFiles(
     fun save(
         frames: List<TraceFrame>,
         stamp: String,
+        label: DraftLabel? = null,
     ): Saved {
         if (frames.isEmpty()) return Saved.EMPTY
-        val text = DraftExporter.json(frames)
+        val text = DraftExporter.json(frames, label)
         if (text.toByteArray().size > maxBytes) return Saved.TOO_LARGE
         return try {
             check(directory.isDirectory || directory.mkdirs())

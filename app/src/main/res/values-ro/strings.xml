@@ -113,4 +113,15 @@
     <string name="trace_delete_all">Șterge toate ciornele salvate</string>
     <string name="trace_exported">Ciorna a fost exportată.</string>
     <string name="trace_export_failed">Ciorna nu a putut fi exportată.</string>
+    <string name="trace_label">Etichetă: %1$s</string>
+    <string name="trace_label_none">niciuna</string>
+    <string name="trace_label_road">drum</string>
+    <string name="trace_label_parked">parcat</string>
+    <string name="trace_label_adapter">verificare adaptor</string>
+    <string name="trace_label_other">altceva</string>
+    <string name="trace_view">Vezi rezumatul</string>
+    <string name="trace_unreadable">Această ciornă nu poate fi citită. A fost modificată sau este deteriorată.</string>
+    <string name="trace_summary">%1$d cadre în %2$.1f s: %3$d valide, %4$d fără date, %5$d expirări, %6$d malformate, %7$d nereconstituibile.</string>
+    <string name="trace_speed">Viteză min %1$.0f, medie %2$.1f, max %3$.0f km/h.</string>
+    <string name="trace_no_speed">Fără valori de viteză.</string>
 </resources>

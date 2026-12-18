@@ -72,4 +72,22 @@ class TraceFilesTest {
         assertEquals(TraceFiles.Saved.TOO_LARGE, files.save(frames(50), "big"))
         assertTrue(files.names().isEmpty())
     }
+
+    @Test
+    fun aLabelledDraftReadsBackWithItsLabelAndFrames() {
+        val files = TraceFiles(directory)
+        assertEquals(TraceFiles.Saved.OK, files.save(frames(3), "lab", ro.drivingcoach.core.application.DraftLabel.PARKED))
+        val text = files.read("trace-lab.json")!!
+        assertEquals(
+            ro.drivingcoach.core.application.DraftLabel.PARKED,
+            ro.drivingcoach.core.application.DraftExporter
+                .label(text),
+        )
+        assertEquals(
+            3,
+            ro.drivingcoach.core.application.DraftExporter
+                .parse(text)!!
+                .size,
+        )
+    }
 }

@@ -192,29 +192,108 @@ object TraceReplay {
         frames.sortedBy { it.relativeMillis }.map { ReplayStep(it.relativeMillis, it.request, it.status, it.value, it.replayable) }
 }
 
+// A fixed set of labels. A label is never free text, so an annotation cannot carry a name, plate or identifier.
+enum class DraftLabel { ROAD_DRIVE, PARKED, ADAPTER_CHECK, OTHER }
+
+data class TraceSummary(
+    val frames: Int,
+    val durationMillis: Long,
+    val ok: Int,
+    val noData: Int,
+    val timeouts: Int,
+    val malformed: Int,
+    val notReplayable: Int,
+    val speedMin: Double?,
+    val speedMax: Double?,
+    val speedMean: Double?,
+)
+
 // A versioned, explicitly unverified draft. Exporting never changes any vehicle profile or registry.
 object DraftExporter {
     const val FORMAT = "coach-trace-draft"
-    const val VERSION = 1
+    const val VERSION = 2
+    private const val HEAD = """{"format":"$FORMAT","version":$VERSION,"verified":false,"""
+    private val row =
+        Regex(
+            """"t":(\d+),"req":"([A-Z0-9_]+)","status":"([A-Z_]+)","ms":(\d+),"value":(null|-?[0-9.]+(?:E-?\d+)?),"replayable":(true|false)""",
+        )
 
-    fun json(frames: List<TraceFrame>): String {
+    // The digest covers the label and every frame, so neither can change after export without detection.
+    fun json(
+        frames: List<TraceFrame>,
+        label: DraftLabel? = null,
+    ): String {
         val rows =
             frames.joinToString(",") {
                 val value = it.value?.let { v -> v.toString() } ?: "null"
                 """{"t":${it.relativeMillis},"req":"${it.request.name}","status":"${it.status.name}","ms":${it.latencyMillis},"value":$value,"replayable":${it.replayable}}"""
             }
-        val body = """"frames":[$rows]"""
-        return """{"format":"$FORMAT","version":$VERSION,"verified":false,$body,"digest":"${digest(body)}"}"""
+        val body = (label?.let { """"label":"${it.name}",""" } ?: "") + """"frames":[$rows]"""
+        return """$HEAD$body,"digest":"${digest(body)}"}"""
     }
 
-    // Detects any change to the frames after export. It proves integrity only, not that the content is correct.
+    // Detects any change to the label or frames after export. It proves integrity only, not that the content is correct.
     fun intact(json: String): Boolean {
-        if (!json.startsWith("""{"format":"$FORMAT","version":$VERSION,"verified":false,""")) return false
-        val start = json.indexOf(""""frames":[""")
+        if (!json.startsWith(HEAD) || !json.endsWith("\"}")) return false
         val end = json.lastIndexOf(""","digest":"""")
-        if (start < 0 || end < start || !json.endsWith("\"}")) return false
+        if (end < HEAD.length) return false
         val claimed = json.substring(end + 11, json.length - 2)
-        return claimed == digest(json.substring(start, end))
+        val body = json.substring(HEAD.length, end)
+        return (body.startsWith(""""frames":[""") || body.startsWith(""""label":"""")) && claimed == digest(body)
+    }
+
+    fun label(json: String): DraftLabel? {
+        if (!intact(json)) return null
+        val match = Regex("^\"label\":\"([A-Z_]+)\",").find(json.substring(HEAD.length)) ?: return null
+        return DraftLabel.entries.firstOrNull { it.name == match.groupValues[1] }
+    }
+
+    // Reads frames back only from an intact draft. Anything that does not match the exact row shape is refused whole.
+    fun parse(json: String): List<TraceFrame>? {
+        if (!intact(json)) return null
+        val start = json.indexOf(""""frames":[""") + 10
+        val end = json.lastIndexOf("]," + "\"digest\"")
+        if (start < 10 || end < start) return null
+        val text = json.substring(start, end)
+        val frames = ArrayList<TraceFrame>()
+        var consumed = 0
+        for (match in row.findAll(text)) {
+            val (t, request, status, ms, value, replayable) = match.destructured
+            val read = StandardRead.entries.firstOrNull { it.name == request }?.takeIf { it.signal != null } ?: return null
+            val state = TraceStatus.entries.firstOrNull { it.name == status } ?: return null
+            val number = if (value == "null") null else value.toDoubleOrNull() ?: return null
+            frames.add(
+                TraceFrame(
+                    t.toLongOrNull() ?: return null,
+                    read,
+                    state,
+                    ms.toIntOrNull() ?: return null,
+                    number,
+                    number?.let { read.signal?.unit },
+                    replayable == "true",
+                ),
+            )
+            consumed++
+        }
+        // Rows are joined by single commas, so the matched rows must account for the whole body.
+        val expected = if (consumed == 0) text.isEmpty() else text.count { it == '{' } == consumed
+        return frames.takeIf { expected }
+    }
+
+    fun summary(frames: List<TraceFrame>): TraceSummary {
+        val speeds = frames.mapNotNull { if (it.request == StandardRead.VEHICLE_SPEED) it.value else null }
+        return TraceSummary(
+            frames = frames.size,
+            durationMillis = (frames.maxOfOrNull { it.relativeMillis } ?: 0) - (frames.minOfOrNull { it.relativeMillis } ?: 0),
+            ok = frames.count { it.status == TraceStatus.OK },
+            noData = frames.count { it.status == TraceStatus.NO_DATA },
+            timeouts = frames.count { it.status == TraceStatus.TIMEOUT },
+            malformed = frames.count { it.status == TraceStatus.MALFORMED },
+            notReplayable = frames.count { !it.replayable },
+            speedMin = speeds.minOrNull(),
+            speedMax = speeds.maxOrNull(),
+            speedMean = speeds.takeIf { it.isNotEmpty() }?.average(),
+        )
     }
 
     fun csv(frames: List<TraceFrame>): String =

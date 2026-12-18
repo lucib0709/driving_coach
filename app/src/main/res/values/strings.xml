@@ -114,4 +114,15 @@
     <string name="trace_delete_all">Delete all saved drafts</string>
     <string name="trace_exported">Draft exported.</string>
     <string name="trace_export_failed">The draft could not be exported.</string>
+    <string name="trace_label">Label: %1$s</string>
+    <string name="trace_label_none">none</string>
+    <string name="trace_label_road">road drive</string>
+    <string name="trace_label_parked">parked</string>
+    <string name="trace_label_adapter">adapter check</string>
+    <string name="trace_label_other">other</string>
+    <string name="trace_view">View summary</string>
+    <string name="trace_unreadable">This draft cannot be read. It was changed or is damaged.</string>
+    <string name="trace_summary">%1$d frames over %2$.1f s: %3$d ok, %4$d no data, %5$d timeouts, %6$d malformed, %7$d not replayable.</string>
+    <string name="trace_speed">Speed min %1$.0f, mean %2$.1f, max %3$.0f km/h.</string>
+    <string name="trace_no_speed">No speed values.</string>
 </resources>
