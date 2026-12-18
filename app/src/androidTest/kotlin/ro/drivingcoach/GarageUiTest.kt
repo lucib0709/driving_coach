@@ -106,7 +106,9 @@ class GarageUiTest {
     fun saveRequiresPrivacyAcknowledgement() {
         tap("generic-obd2")
         tap("save")
-        assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("save")))
+        // The list is lazy, so the button can scroll out of the composed window. The editor container is at the top.
+        scrollToTop()
+        assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("editor")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
         compose.waitUntil(30_000) { exists(hasText("Confirm the privacy", substring = true)) }
         compose

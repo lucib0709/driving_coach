@@ -5,9 +5,6 @@ pluginManagement {
                 includeGroupByRegex("com\\.android.*")
                 includeGroupByRegex("com\\.google.*")
                 includeGroupByRegex("androidx.*")
-                // KSP is published on Maven Central and the plugin portal, not on Google's repository. Asking Google first
-                // adds a network hop whose transient errors fail plugin resolution instead of falling through.
-                excludeGroup("com.google.devtools.ksp")
             }
         }
         mavenCentral()
