@@ -110,7 +110,7 @@ class GarageUiTest {
         scrollToTop()
         assertTrue("editor closed without a saved vehicle: ${snapshot()}", exists(hasTestTag("editor")))
         // The save outcome is delivered asynchronously, so wait for the message before asserting it.
-        compose.waitUntil(30_000) { exists(hasText("Confirm the privacy", substring = true)) }
+        waitForNode(hasText("Confirm the privacy", substring = true))
         compose
             .onNodeWithTag("catalog")
             .performScrollToNode(hasText("Confirm the privacy", substring = true))
