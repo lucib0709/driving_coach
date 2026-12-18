@@ -276,7 +276,9 @@ class GarageUiTest {
     }
 
     // Flat list of every tag and text on screen, so a failure shows what the user would actually see.
+    // Only used in failure messages. It scrolls to the top first so a message shown above the viewport is not missed.
     private fun snapshot(): String {
+        runCatching { scrollToTop() }
         val out = mutableListOf<String>()
 
         fun walk(node: SemanticsNode) {
@@ -285,7 +287,7 @@ class GarageUiTest {
             node.children.forEach(::walk)
         }
         walk(compose.onRoot().fetchSemanticsNode())
-        return out.joinToString(" | ").take(4000)
+        return out.joinToString(" | ").take(6000)
     }
 
     private fun exists(matcher: SemanticsMatcher): Boolean = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
