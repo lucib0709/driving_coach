@@ -28,6 +28,7 @@ import ro.drivingcoach.data.storage.CheckpointWriter
 import ro.drivingcoach.data.storage.CoachDatabase
 import ro.drivingcoach.data.storage.RoomGarageRepository
 import ro.drivingcoach.data.storage.RoomTripHistory
+import ro.drivingcoach.data.storage.SelectionEntity
 import ro.drivingcoach.data.storage.StoragePolicy
 import ro.drivingcoach.data.storage.VehicleEntity
 import java.time.Instant
@@ -39,6 +40,7 @@ class VehicleErasureTest : SessionClock {
     private lateinit var db: CoachDatabase
     private lateinit var writer: CheckpointWriter
     private var nanos = 0L
+    private var revision = 0L
     private val event = DrivingEvent("synthetic", EventType.E01, 0, 1, -3.0, 35.0, 25.0, false, 1)
     private val checks = context.getSharedPreferences("vehicle_checks", 0)
 
@@ -75,6 +77,8 @@ class VehicleErasureTest : SessionClock {
         vehicle: String,
         close: Boolean,
     ) {
+        // The writer only opens a trip for the vehicle and adapter currently selected.
+        db.garage().writeSelection(SelectionEntity(1, ++revision, vehicle, null, "adapter"))
         writer.open(id, vehicle, "adapter")
         nanos += 10_000_000
         val sent = elapsed()
