@@ -321,6 +321,8 @@ class RecordingServiceTest {
             startVisible(scenario)
             context.stopService(Intent().setClassName(context, "ro.drivingcoach.platform.recording.RecordingForegroundService"))
             await("interrupted") { ServiceControl.status.value is RecordingStatus.Interrupted }
+            // The platform stop finalizes on a detached scope, so the lease release can land just after the status changes.
+            await("finish and lease release") { store.finishes.isNotEmpty() && lease.releases.get() >= 1 }
             assertEquals(listOf(TripOutcome.INTERRUPTED), store.finishes.toList())
             assertEquals(1, lease.releases.get())
             assertFalse(recording())
