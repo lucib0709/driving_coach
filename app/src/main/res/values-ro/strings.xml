@@ -164,4 +164,10 @@
     <string name="report_data_coverage">Datele calificate acoperă mai puțin de %1$.0f%% din timpul înregistrat.</string>
     <string name="report_experimental">Experimental. Traficul, drumul și contextul nu sunt cunoscute de aplicație.</string>
     <string name="report_overview">Înregistrat %1$.0f min, %2$.1f km măsurați, %3$.1f km calificați.</string>
+    <string name="chart_title">Viteza vehiculului în timp</string>
+    <string name="chart_unavailable">Citirile detaliate nu sunt disponibile pentru această cursă.</string>
+    <string name="chart_expired">Citirile detaliate ale acestei curse au expirat și au fost șterse. Totalurile și evenimentele se păstrează.</string>
+    <string name="chart_description">Viteza vehiculului de la adaptor pe %1$.1f minute, de la %2$.0f la %3$.0f km/h, cu %4$d întreruperi în care nu se cunoaște nicio citire. Fiecare coloană arată cea mai mică și cea mai mare citire din intervalul ei.</string>
+    <string name="chart_incomplete">Unele citiri nu au putut fi citite înapoi.</string>
+    <string name="chart_axis">Scară: 0 până la %1$.0f km/h. Porțiunile goale înseamnă date lipsă, nu viteză zero.</string>
 </resources>

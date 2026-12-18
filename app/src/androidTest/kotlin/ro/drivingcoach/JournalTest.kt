@@ -273,6 +273,33 @@ class JournalTest : SessionClock {
         }
 
     @Test
+    fun speedTraceKeepsReadingsAndBreaksAndDisappearsWithTheRawData() =
+        runBlocking {
+            repeat(5) { writer.append("trip", sample()) }
+            writer.append("trip", Observation("replay", Telemetry.Gap(elapsed(), GapReason.SENSOR_GAP, 0)))
+            val gapAt = elapsed().nanos
+            repeat(3) { writer.append("trip", sample(Reading.Measured(30.0 + it))) }
+            writer.append("trip", sample(Reading.Missing(MissingReason.TIMEOUT)))
+            writer.checkpoint("trip", elapsed())
+            writer.finish("trip", TripOutcome.COMPLETED)
+            val history =
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+            val trace = history.speedTrace("trip")!!
+            assertEquals(8, trace.samples.size)
+            assertEquals(listOf(gapAt), trace.breaks)
+            assertFalse(trace.incomplete)
+            assertEquals(22.5, trace.samples.first().kmh, 0.0)
+            assertEquals(32.0, trace.samples.last().kmh, 0.0)
+            assertTrue(trace.samples.zipWithNext().all { (a, b) -> a.atNanos < b.atNanos })
+            assertTrue(history.speedTrace("trip", maxSamples = 3)!!.incomplete)
+            assertNull(history.speedTrace("missing"))
+            millis += policy.retentionMillis
+            relaunch()
+            assertNull(ro.drivingcoach.data.storage.RoomTripHistory(db).speedTrace("trip"))
+        }
+
+    @Test
     fun sqliteFullCannotAdvanceCursor() =
         runBlocking {
             writer.append("trip", sample())

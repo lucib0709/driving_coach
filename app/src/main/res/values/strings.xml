@@ -165,4 +165,10 @@
     <string name="report_data_coverage">Qualified data covers less than %1$.0f%% of the recorded time.</string>
     <string name="report_experimental">Experimental. Traffic, road and context are not known to the app.</string>
     <string name="report_overview">Recorded %1$.0f min, %2$.1f km measured, %3$.1f km qualified.</string>
+    <string name="chart_title">Vehicle speed over time</string>
+    <string name="chart_unavailable">Detailed readings are not available for this trip.</string>
+    <string name="chart_expired">The detailed readings of this trip have expired and been removed. Totals and events are kept.</string>
+    <string name="chart_description">Vehicle speed from the adapter over %1$.1f minutes, from %2$.0f to %3$.0f km/h, with %4$d breaks where no reading is known. Each column shows the lowest and highest reading in its time slice.</string>
+    <string name="chart_incomplete">Some readings could not be read back.</string>
+    <string name="chart_axis">Scale: 0 to %1$.0f km/h. Blank stretches mean the data is missing, not that the speed was zero.</string>
 </resources>

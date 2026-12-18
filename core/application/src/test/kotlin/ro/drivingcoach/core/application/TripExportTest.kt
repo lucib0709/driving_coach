@@ -11,6 +11,7 @@ import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.Rescorer
 import ro.drivingcoach.core.domain.ScoreRevision
+import ro.drivingcoach.core.domain.SpeedTrace
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
@@ -96,6 +97,11 @@ class TripExportTest {
         override suspend fun revisions(id: String) = emptyList<ScoreRevision>()
 
         override suspend fun delete(id: String) = false
+
+        override suspend fun speedTrace(
+            id: String,
+            maxSamples: Int,
+        ): SpeedTrace? = null
 
         override suspend fun all(max: Int) = emptyList<TripSummary>()
 

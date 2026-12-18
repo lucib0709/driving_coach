@@ -4,10 +4,17 @@ import androidx.room.withTransaction
 import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.FusionSummary
+import ro.drivingcoach.core.domain.GapReason
+import ro.drivingcoach.core.domain.Origin
+import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.Rescorer
 import ro.drivingcoach.core.domain.ScoreFigures
 import ro.drivingcoach.core.domain.ScoreRevision
+import ro.drivingcoach.core.domain.Signal
+import ro.drivingcoach.core.domain.SpeedSample
+import ro.drivingcoach.core.domain.SpeedTrace
+import ro.drivingcoach.core.domain.Telemetry
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
@@ -76,6 +83,56 @@ class RoomTripHistory(
         }
 
     override suspend fun details(id: String): RecordedEvents? = database.withTransaction { load(id) }
+
+    override suspend fun speedTrace(
+        id: String,
+        maxSamples: Int,
+    ): SpeedTrace? {
+        require(maxSamples in 1..200_000)
+        return database.withTransaction {
+            dao.trip(id)?.takeIf { it.outcome != null && !it.quarantined && !it.expired } ?: return@withTransaction null
+            val keys = dao.chunkKeys(id)
+            if (keys.isEmpty()) return@withTransaction null
+            val samples = ArrayList<SpeedSample>()
+            val breaks = ArrayList<Long>()
+            var incomplete = false
+            var breakPending = false
+            var segment = keys.first().segment
+            for (key in keys) {
+                if (key.segment != segment) {
+                    segment = key.segment
+                    breakPending = true
+                }
+                val rows =
+                    dao.chunk(id, key.segment, key.batch)?.let { runCatching { ChunkCodec.decode(it) }.getOrNull() }
+                if (rows == null) {
+                    incomplete = true
+                    breakPending = true
+                    continue
+                }
+                for (row in rows) {
+                    when (val item = row.telemetry) {
+                        is Telemetry.Gap -> if (item.reason != GapReason.OUT_OF_ORDER) breaks += item.at.nanos
+                        is Telemetry.Sample -> {
+                            val reading = item.reading
+                            if (item.signal == Signal.SPEED && item.origin != Origin.PHONE && reading is Reading.Measured) {
+                                if (samples.size >= maxSamples) {
+                                    incomplete = true
+                                    return@withTransaction SpeedTrace(samples, breaks, incomplete)
+                                }
+                                if (breakPending) {
+                                    breaks += item.at.nanos
+                                    breakPending = false
+                                }
+                                samples += SpeedSample(item.at.nanos, reading.value)
+                            }
+                        }
+                    }
+                }
+            }
+            SpeedTrace(samples, breaks, incomplete)
+        }
+    }
 
     // Must run inside a transaction so the evidence, the feedback and the revision number come from one moment.
     private suspend fun load(id: String): RecordedEvents? {

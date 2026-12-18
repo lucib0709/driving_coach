@@ -46,7 +46,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.1 | IN_PROGRESS | none | B59 |
 | 008.2 | IN_PROGRESS | none | B61 B72 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 |
-| 009.1 | IN_PROGRESS | H7 | B58 |
+| 009.1 | IN_PROGRESS | H7 | B58 B74 |
 | 009.2 | IN_PROGRESS | none | B58–B61 B71 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
@@ -583,4 +583,14 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - History report: shows the experimental and unknown-context line, a one-line overview and the selected observations, in English and Romanian, above the existing score and review sections.
 - Tests: eight JVM tests (facts and rates, review effect, each status, observation order, no-event trip, tie stability, data-quality lines, and a forbidden-phrase scan of every `report_*` string in both languages). The scan reads the two `strings.xml` files from the repository, so it checks the wording that ships. It is a keyword screen, not a language review.
 - Not done in 008.3: per-type counts after overlap resolution (only the total overlap count is known to this layer), EV regeneration wording beyond the braking-context line, golden reports for emergency manoeuvres (no detector exists), the Compose report screen test, and H7.
+- Local strict gate passed.
+
+## B74 · Gap-aware evidence chart (009.1 software) · 2026-12-18
+
+- Hosted result of B73: [run 50303561044](https://github.com/lucib0709/driving_coach/actions/runs/50303561044) on `2672bbd` passed every job on the first attempt.
+- `TripHistory.speedTrace` reads the vehicle speed readings kept for a closed, unquarantined, unexpired trip from its stored chunks, with break instants for reported gaps (not out-of-order drops), new recording segments and chunks that could not be read back. It returns null once the detailed readings have expired. A sample limit marks the trace incomplete instead of reading without bound.
+- `EvidenceSeries.speed` (application) turns a trace into at most N columns of lowest and highest reading per time slice, so peaks and dips survive. A new run starts at a break, at a spacing wider than the pinned maximum speed gap, and after any time slice with no reading, so downsampling never joins data across a hole. Tests check peak and dip preservation, the column bound, wide spacing, reported breaks, empty slices, unsorted input, a single reading and the incomplete flag. A boundary bug found by those tests (the last reading landing in an extra column) is fixed.
+- `EvidenceChart` (design system) draws each run separately with a minimum column height so a single reading stays visible and exposes a text description. The History report shows the chart with a scale caption that says blank stretches are missing data, a plain message when the readings expired or were never kept, and an accessible description with duration, range and number of breaks. EN and RO strings. The chart plots the adapter's vehicle speed only; phone motion and GNSS are not plotted.
+- Tests: eight JVM tests for the series and one instrumented test for the stored trace (values, break, limit, unknown trip, expiry). The Compose chart and the dialog are not UI-tested.
+- Not done in 009.1: event markers on the chart, the optional consented local trace (needs stored location and a no-tile map decision), large-font and TalkBack checks on a device (H7), state restoration tests, and the live Trip screen's low-attention layout review.
 - Local strict gate passed.

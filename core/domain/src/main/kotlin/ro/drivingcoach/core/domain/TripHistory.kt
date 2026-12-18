@@ -14,6 +14,20 @@ data class TripSummary(
     val fusion: FusionSummary? = null,
 )
 
+// One speed reading in km/h at a continuous time. Breaks are instants where continuity is not known: a reported gap,
+// a new recording segment, or readings that could not be read back. A sample at or after a break starts a new run.
+data class SpeedSample(
+    val atNanos: Long,
+    val kmh: Double,
+)
+
+data class SpeedTrace(
+    val samples: List<SpeedSample>,
+    val breaks: List<Long>,
+    // True when some readings were missing or unreadable, or the sample limit was reached.
+    val incomplete: Boolean,
+)
+
 enum class EventFeedback { NECESSARY, FALSE_POSITIVE }
 
 // What a score looked like at one point. Raw counts never change; excluded and suppressed show what was left out.
@@ -95,6 +109,12 @@ interface TripHistory {
     ): List<TripSummary>
 
     suspend fun details(id: String): RecordedEvents?
+
+    // Vehicle speed readings kept for this trip, oldest first. Null when the detailed readings are gone or never existed.
+    suspend fun speedTrace(
+        id: String,
+        maxSamples: Int = 50_000,
+    ): SpeedTrace?
 
     // Appends one annotation and its audit entry together, or changes nothing. See AnnotationResult.
     suspend fun annotate(

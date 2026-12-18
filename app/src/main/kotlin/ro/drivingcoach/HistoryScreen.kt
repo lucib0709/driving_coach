@@ -36,8 +36,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ro.drivingcoach.core.application.BuildTripReport
 import ro.drivingcoach.core.application.CompareTrips
+import ro.drivingcoach.core.application.EvidenceSeries
 import ro.drivingcoach.core.application.HistoryFilter
 import ro.drivingcoach.core.application.SelectTips
+import ro.drivingcoach.core.designsystem.ChartBar
+import ro.drivingcoach.core.designsystem.EvidenceChart
 import ro.drivingcoach.core.designsystem.Panel
 import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
@@ -48,6 +51,7 @@ import ro.drivingcoach.core.domain.ReportObservation
 import ro.drivingcoach.core.domain.RuleSet
 import ro.drivingcoach.core.domain.ScoreFigures
 import ro.drivingcoach.core.domain.ScoreRevision
+import ro.drivingcoach.core.domain.SpeedTrace
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
 import java.text.DateFormat
@@ -66,6 +70,7 @@ internal fun HistoryScreen(
     var editing by remember { mutableStateOf(false) }
     var feedbackError by remember { mutableStateOf<Int?>(null) }
     var revisions by remember { mutableStateOf<List<ScoreRevision>>(emptyList()) }
+    var trace by remember { mutableStateOf<SpeedTrace?>(null) }
     var evidence by remember { mutableStateOf<RecordedEvents?>(null) }
     var rows by remember { mutableStateOf<List<TripSummary>?>(null) }
     var budget by remember { mutableIntStateOf(20) }
@@ -116,10 +121,12 @@ internal fun HistoryScreen(
     LaunchedEffect(history, details, feedbackVersion) {
         evidence = null
         revisions = emptyList()
+        trace = null
         details?.let { row ->
             try {
                 evidence = history.details(row.id)
                 revisions = history.revisions(row.id)
+                trace = history.speedTrace(row.id)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
@@ -254,7 +261,7 @@ internal fun HistoryScreen(
             onDismissRequest = { details = null },
             title = { Text(stringResource(R.string.history_report)) },
             text = {
-                ReportEvidence(row, report, rules, !editing, feedbackError, revisions) { eventKey, choice ->
+                ReportEvidence(row, report, rules, !editing, feedbackError, revisions, trace) { eventKey, choice ->
                     editing = true
                     scope.launch {
                         try {
@@ -340,6 +347,7 @@ private fun ReportEvidence(
     editable: Boolean,
     failed: Int?,
     revisions: List<ScoreRevision>,
+    trace: SpeedTrace?,
     onFeedback: (String, EventFeedback?) -> Unit,
 ) {
     var eventsShown by remember(summary.id) { mutableIntStateOf(20) }
@@ -362,6 +370,7 @@ private fun ReportEvidence(
         }
         Text(stringResource(R.string.history_unassessed))
         exposure?.let { Text(stringResource(R.string.history_lower_coverage, it.movingTimeCoverage * 100)) }
+        SpeedChart(summary, trace, rules)
         figures?.let { Text(stringResource(R.string.history_counts, it.raw, it.excluded, it.suppressed)) }
         if (revisions.isNotEmpty()) {
             Text(stringResource(R.string.history_revisions_title), style = MaterialTheme.typography.titleSmall)
@@ -451,3 +460,45 @@ private fun observationText(observation: ReportObservation): String {
         ObservationKey.DATA_COVERAGE -> stringResource(R.string.report_data_coverage, value)
     }
 }
+
+@Composable
+private fun SpeedChart(
+    summary: TripSummary,
+    trace: SpeedTrace?,
+    rules: RuleSet?,
+) {
+    Text(stringResource(R.string.chart_title), style = MaterialTheme.typography.titleSmall)
+    val series =
+        if (trace == null || rules == null) {
+            null
+        } else {
+            EvidenceSeries.speed(trace, MAX_COLUMNS, (rules.quality.speedMaxGapSeconds * 1e9).toLong())
+        }
+    if (series == null) {
+        Text(
+            stringResource(if (summary.rawExpired) R.string.chart_expired else R.string.chart_unavailable),
+            Modifier.testTag("chart-unavailable"),
+        )
+        return
+    }
+    val top = maxOf(series.max, 1.0)
+    val span = (series.endNanos - series.startNanos).coerceAtLeast(1).toFloat()
+    val bars =
+        series.runs.map { run ->
+            run.map {
+                ChartBar(
+                    ((it.fromNanos + it.toNanos) / 2 - series.startNanos) / span,
+                    (it.min / top).toFloat(),
+                    (it.max / top).toFloat(),
+                )
+            }
+        }
+    val seconds = (series.endNanos - series.startNanos) / 1e9
+    val description =
+        stringResource(R.string.chart_description, seconds / 60.0, series.min, series.max, series.gapCount) +
+            if (series.incomplete) " " + stringResource(R.string.chart_incomplete) else ""
+    EvidenceChart(bars, description, Modifier.testTag("speed-chart"))
+    Text(stringResource(R.string.chart_axis, series.max), Modifier.testTag("chart-caption"))
+}
+
+private const val MAX_COLUMNS = 240

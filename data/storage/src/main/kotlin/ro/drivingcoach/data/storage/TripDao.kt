@@ -140,6 +140,9 @@ interface TripDao {
     )
     suspend fun feedback(id: String): List<EventFeedbackEntity>
 
+    @Query("SELECT segment, batch FROM raw_chunk WHERE tripId = :id ORDER BY segment, batch")
+    suspend fun chunkKeys(id: String): List<ChunkKey>
+
     @Insert suspend fun insert(row: ScoreRevisionEntity)
 
     @Query("SELECT COALESCE(MAX(revision), 0) FROM score_revision WHERE tripId = :id")
@@ -169,3 +172,8 @@ interface TripDao {
     @Query("UPDATE trip SET expired=1 WHERE closedUtc <= :cutoff AND expired=0")
     suspend fun markExpired(cutoff: Long)
 }
+
+data class ChunkKey(
+    val segment: Long,
+    val batch: Long,
+)
