@@ -11,6 +11,7 @@ import ro.drivingcoach.core.analytics.MountCalibration
 import ro.drivingcoach.core.analytics.SpeedFusion
 import ro.drivingcoach.core.analytics.StandardSpeedAnalysis
 import ro.drivingcoach.core.application.ConnectVehicle
+import ro.drivingcoach.core.application.DataEraser
 import ro.drivingcoach.core.application.GarageService
 import ro.drivingcoach.core.application.NamedSource
 import ro.drivingcoach.core.application.PreparedSession
@@ -24,10 +25,12 @@ import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.IdSource
 import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.InterruptedTrip
+import ro.drivingcoach.core.domain.LaunchState
 import ro.drivingcoach.core.domain.LinkException
 import ro.drivingcoach.core.domain.LinkFailure
 import ro.drivingcoach.core.domain.PollObserver
 import ro.drivingcoach.core.domain.Powertrain
+import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.RuleSet
 import ro.drivingcoach.core.domain.SessionClock
 import ro.drivingcoach.core.domain.SetupTarget
@@ -47,6 +50,7 @@ import ro.drivingcoach.data.storage.StoragePolicy
 import ro.drivingcoach.data.storage.expire
 import ro.drivingcoach.data.vehiclecatalog.BundledCatalog
 import ro.drivingcoach.data.vehiclecatalog.RuleDecoder
+import ro.drivingcoach.platform.recording.ServiceControl
 import ro.drivingcoach.platform.recording.SessionFactory
 import java.util.UUID
 
@@ -324,6 +328,19 @@ class AppGraph(
     // Default off and never persisted: capture stops when the app process ends. It listens to speed polls the link already
     // makes, keeps no raw bytes, and cannot send anything. State is process-wide so a recreated activity cannot lose it.
     val trace get() = sharedTrace
+
+    // Removes every closed trip and the saved trace drafts. Refused while a trip is recording or starting.
+    fun eraser() =
+        DataEraser(
+            history,
+            { ServiceControl.status.value is RecordingStatus.Recording || ServiceControl.launch.value == LaunchState.Starting },
+            listOf(
+                {
+                    withContext(Dispatchers.IO) { traceFiles.deleteAll() }
+                    sharedTrace.clear()
+                },
+            ),
+        )
 
     fun traceCapture() = capturing
 

@@ -143,6 +143,9 @@ interface TripDao {
     @Query("DELETE FROM trip WHERE tripId = :id AND outcome IS NOT NULL")
     suspend fun deleteClosed(id: String): Int
 
+    @Query("DELETE FROM trip WHERE outcome IS NOT NULL")
+    suspend fun deleteAllClosed(): Int
+
     @Query("SELECT COALESCE(SUM(length(payload)),0) FROM raw_chunk")
     suspend fun rawBytes(): Long
 

@@ -1,0 +1,126 @@
+package ro.drivingcoach.core.application
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ro.drivingcoach.core.domain.EventFeedback
+import ro.drivingcoach.core.domain.FusionSummary
+import ro.drivingcoach.core.domain.RecordedEvents
+import ro.drivingcoach.core.domain.TripHistory
+import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripSummary
+
+class TripExportTest {
+    private fun trip(
+        id: String,
+        vehicle: String,
+        start: Long,
+        outcome: TripOutcome = TripOutcome.COMPLETED,
+        rules: String = "=1.0-abc",
+        fusion: FusionSummary? = null,
+    ) = TripSummary(id, vehicle, start, 600_000_000_000, outcome, 4_200.5, 3, rules, false, false, fusion)
+
+    @Test
+    fun exportsNameNoTripOrVehicleIdentifierAndLabelVehiclesInOrder() {
+        val rows =
+            listOf(
+                trip("trip-uuid-2", "vehicle-uuid-B", 2_000),
+                trip("trip-uuid-1", "vehicle-uuid-A", 1_000),
+                trip("trip-uuid-3", "vehicle-uuid-A", 3_000, TripOutcome.INTERRUPTED),
+            )
+        val json = TripExport.json(rows, 10_000)
+        val csv = TripExport.csv(rows)
+        listOf("uuid", "vehicle-uuid", "trip-uuid").forEach { canary ->
+            assertFalse(canary in json)
+            assertFalse(canary in csv)
+        }
+        assertTrue(json.startsWith("""{"format":"coach-trip-export","version":1,"exported_utc":"1970-01-01T00:00:10Z""""))
+        assertTrue(""""location_included":false""" in json)
+        assertEquals(listOf("v1", "v2", "v1"), Regex(""""vehicle":"(v\d)"""").findAll(json).map { it.groupValues[1] }.toList())
+        assertTrue(""""start_utc":"1970-01-01T00:00:01Z"""" in json)
+        assertTrue(""""observed_seconds":600.0""" in json)
+        assertEquals(4, csv.lines().filter { it.isNotEmpty() }.size)
+    }
+
+    @Test
+    fun formulaTextAndMissingValuesAreHandledSafely() {
+        val csv = TripExport.csv(listOf(trip("a", "v", 1_000, rules = "=HYPERLINK(\"x\")")))
+        assertTrue("'=HYPERLINK" in csv.replace("\"\"", "\""))
+        val missing = TripSummary("a", "v", 1, null, TripOutcome.INTERRUPTED, null, null, "r", true, true)
+        val json = TripExport.json(listOf(missing), 0)
+        assertTrue(""""observed_seconds":null,"covered_meters":null,"event_count":null""" in json)
+        assertTrue(""""quarantined":true""" in json)
+        assertTrue(TripExport.json(emptyList(), 0).endsWith(""""trips":[]}"""))
+    }
+
+    @Test
+    fun fusionCoverageIsAFractionOfObservedOverSpan() {
+        val json = TripExport.json(listOf(trip("a", "v", 1, fusion = FusionSummary(1_000.0, 3_000_000_000, 1_000_000_000))), 0)
+        assertTrue(""""fused_meters":1000.0,"fused_coverage":0.75""" in json)
+    }
+
+    @Test
+    fun previewCountsOutcomesAndDistinctVehicles() {
+        val preview = TripExport.preview(listOf(trip("1", "A", 1), trip("2", "B", 2, TripOutcome.INTERRUPTED), trip("3", "A", 3)))
+        assertEquals(3, preview.trips)
+        assertEquals(2, preview.completed)
+        assertEquals(1, preview.interrupted)
+        assertEquals(2, preview.vehicles)
+    }
+
+    private class Fake(
+        var rows: Int,
+        val fail: Boolean = false,
+    ) : TripHistory {
+        override suspend fun recent(
+            beforeUtc: Long,
+            limit: Int,
+        ) = emptyList<TripSummary>()
+
+        override suspend fun details(id: String): RecordedEvents? = null
+
+        override suspend fun recordFeedback(
+            id: String,
+            eventKey: String,
+            choice: EventFeedback?,
+        ) = Unit
+
+        override suspend fun delete(id: String) = false
+
+        override suspend fun all(max: Int) = emptyList<TripSummary>()
+
+        override suspend fun deleteAll(): Int {
+            check(!fail)
+            return rows.also { rows = 0 }
+        }
+    }
+
+    @Test
+    fun eraseIsRefusedWhileRecordingAndRunsExtraStepsOnlyAfterTheTripsAreGone() =
+        runBlocking {
+            val history = Fake(4)
+            val steps = mutableListOf<String>()
+            var busy = true
+            val eraser = DataEraser(history, { busy }, listOf({ steps += "drafts:${history.rows}" }))
+            assertEquals(EraseOutcome.REFUSED_RECORDING, eraser.eraseTrips())
+            assertEquals(4, history.rows)
+            assertTrue(steps.isEmpty())
+            busy = false
+            assertEquals(EraseOutcome.DONE, eraser.eraseTrips())
+            assertEquals(4, eraser.removed)
+            assertEquals(listOf("drafts:0"), steps)
+            Unit
+        }
+
+    @Test
+    fun aFailureIsReportedAndSkipsTheExtraSteps() =
+        runBlocking {
+            val steps = mutableListOf<String>()
+            val eraser = DataEraser(Fake(1, fail = true), { false }, listOf({ steps += "x" }))
+            assertEquals(EraseOutcome.FAILED, eraser.eraseTrips())
+            assertTrue(steps.isEmpty())
+            Unit
+        }
+}

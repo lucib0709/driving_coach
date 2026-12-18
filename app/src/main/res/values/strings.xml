@@ -125,4 +125,17 @@
     <string name="trace_summary">%1$d frames over %2$.1f s: %3$d ok, %4$d no data, %5$d timeouts, %6$d malformed, %7$d not replayable.</string>
     <string name="trace_speed">Speed min %1$.0f, mean %2$.1f, max %3$.0f km/h.</string>
     <string name="trace_no_speed">No speed values.</string>
+    <string name="data_title">Your data</string>
+    <string name="data_scope">Exports hold trip times, distances, event counts and rule versions. They never include vehicle or trip identifiers, driver names or locations. Copies you export are outside this app and cannot be recalled.</string>
+    <string name="data_preview">%1$d trips would be exported (%2$d complete, %3$d interrupted, %4$d vehicles).</string>
+    <string name="data_export_json">Export all trips (JSON)</string>
+    <string name="data_export_csv">Export all trips (CSV)</string>
+    <string name="data_exported">Export finished.</string>
+    <string name="data_export_failed">The export could not be written.</string>
+    <string name="data_erase">Erase all trip data</string>
+    <string name="data_erase_title">Erase all trip data?</string>
+    <string name="data_erase_detail">This permanently removes every recorded trip, its events and notes, and saved trace drafts from this phone. Vehicles and drivers stay. Files you exported elsewhere are not affected, and the phone\'s storage is not securely wiped.</string>
+    <string name="data_erased">Trip data erased.</string>
+    <string name="data_erase_recording">Stop the current trip before erasing.</string>
+    <string name="data_erase_failed">Erasing failed. Check History and try again.</string>
 </resources>

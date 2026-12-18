@@ -41,7 +41,21 @@ class RoomTripHistory(
         limit: Int,
     ): List<TripSummary> {
         require(limit in 1..100)
-        return dao.history(beforeUtc, limit).map { row ->
+        return page(beforeUtc, limit)
+    }
+
+    override suspend fun all(max: Int): List<TripSummary> {
+        require(max in 1..10_000)
+        return page(Long.MAX_VALUE, max)
+    }
+
+    override suspend fun deleteAll(): Int = dao.deleteAllClosed()
+
+    private suspend fun page(
+        beforeUtc: Long,
+        limit: Int,
+    ): List<TripSummary> =
+        dao.history(beforeUtc, limit).map { row ->
             TripSummary(
                 row.tripId,
                 row.vehicleId,
@@ -56,7 +70,6 @@ class RoomTripHistory(
                 if (row.quarantined) null else fusionOf(row),
             )
         }
-    }
 
     override suspend fun details(id: String): RecordedEvents? =
         database.withTransaction {

@@ -314,11 +314,7 @@ object DraftExporter {
             }
         }
 
-    // A cell that a spreadsheet could read as a formula gets a leading apostrophe, and quotes are doubled.
-    fun cell(raw: String): String {
-        val guarded = if (raw.isNotEmpty() && raw[0] in "=+-@\t\r") "'$raw" else raw
-        return if (guarded.any { it in ",\"\n\r" }) "\"" + guarded.replace("\"", "\"\"") + "\"" else guarded
-    }
+    fun cell(raw: String): String = CsvCell.of(raw)
 
     // Names come from the document picker or the user. Only a short, plain file name is accepted.
     fun safeFileName(requested: String): String? {

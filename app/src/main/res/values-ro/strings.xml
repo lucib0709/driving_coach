@@ -124,4 +124,17 @@
     <string name="trace_summary">%1$d cadre în %2$.1f s: %3$d valide, %4$d fără date, %5$d expirări, %6$d malformate, %7$d nereconstituibile.</string>
     <string name="trace_speed">Viteză min %1$.0f, medie %2$.1f, max %3$.0f km/h.</string>
     <string name="trace_no_speed">Fără valori de viteză.</string>
+    <string name="data_title">Datele tale</string>
+    <string name="data_scope">Exporturile conțin timpii, distanțele, numărul de evenimente și versiunile regulilor. Nu includ niciodată identificatori de vehicul sau cursă, nume de șoferi sau locații. Copiile exportate sunt în afara acestei aplicații și nu pot fi retrase.</string>
+    <string name="data_preview">%1$d curse ar fi exportate (%2$d complete, %3$d întrerupte, %4$d vehicule).</string>
+    <string name="data_export_json">Exportă toate cursele (JSON)</string>
+    <string name="data_export_csv">Exportă toate cursele (CSV)</string>
+    <string name="data_exported">Export finalizat.</string>
+    <string name="data_export_failed">Exportul nu a putut fi scris.</string>
+    <string name="data_erase">Șterge toate datele curselor</string>
+    <string name="data_erase_title">Ștergi toate datele curselor?</string>
+    <string name="data_erase_detail">Aceasta elimină definitiv fiecare cursă înregistrată, evenimentele și notele ei, plus ciornele de urmă salvate de pe acest telefon. Vehiculele și șoferii rămân. Fișierele exportate în altă parte nu sunt afectate, iar memoria telefonului nu este suprascrisă securizat.</string>
+    <string name="data_erased">Datele curselor au fost șterse.</string>
+    <string name="data_erase_recording">Oprește cursa curentă înainte de ștergere.</string>
+    <string name="data_erase_failed">Ștergerea a eșuat. Verifică Istoricul și încearcă din nou.</string>
 </resources>

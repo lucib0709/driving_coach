@@ -42,4 +42,10 @@ interface TripHistory {
     )
 
     suspend fun delete(id: String): Boolean
+
+    // Every closed trip, newest first, up to a fixed cap. Used for export previews and exports.
+    suspend fun all(max: Int = 5_000): List<TripSummary>
+
+    // Removes every closed trip with its chunks, events, feedback and fusion figures. A trip still recording is left alone.
+    suspend fun deleteAll(): Int
 }

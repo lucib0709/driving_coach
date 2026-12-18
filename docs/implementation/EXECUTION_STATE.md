@@ -48,7 +48,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.3 | IN_PROGRESS | none | B59–B61 |
 | 009.1 | IN_PROGRESS | H7 | B58 |
 | 009.2 | IN_PROGRESS | none | B58–B61 |
-| 009.3 | IN_PROGRESS | H7 | B58 |
+| 009.3 | IN_PROGRESS | H7 | B58 B70 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
 | 010.3 | NOT_STARTED | H7 | — |
@@ -541,4 +541,13 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - The Developer Mode panel gained a label button and a View summary action per saved draft; an unreadable or changed draft shows a plain refusal. EN and RO strings.
 - Tests: two JVM tests (label and parse round trip with tamper checks, summary figures) and one instrumented test.
 - Not done: the locale-change UI test (API 33 and later only) and anything that needs the adapter or a drive.
+- Local strict gate passed.
+
+## B70 · Scoped trip export and erase (009.3 software) · 2026-12-18
+
+- Hosted result of B69: [run 50251825431](https://github.com/lucib0709/driving_coach/actions/runs/50251825431) on `a33365b` passed every job.
+- Export: Settings has a "Your data" panel with a scope preview (trips, completed, interrupted, vehicle count) and two exports through the system document picker, JSON and CSV. `TripExport` writes a versioned format with UTC times, seconds and meters, nullable values, `"location_included":false`, and vehicles only as `v1`, `v2` in order of first appearance. Trip IDs, vehicle IDs, driver names and locations are never written. CSV cells use the shared formula guard (`CsvCell`).
+- Erase: `DataEraser` removes every closed trip (chunks, events, feedback and fusion figures go with it through the existing cascade) and then the saved trace drafts and captured frames. It refuses while a trip is recording or starting, and the button is disabled in that state. A trip still being recorded is never touched. The dialog says that exported copies are not recalled and that flash storage is not securely wiped. Vehicles, drivers and the selection are not part of this action and keep their own removal paths.
+- Tests: six JVM tests (no identifiers, vehicle labelling, formula text, missing values, fusion coverage, preview, refusal while recording, failure) and one instrumented test that erases a closed trip with its evidence while a recording trip survives. The picker and dialog are not UI-automated.
+- Not done in 009.3: erasing the garage and local keys in one action, an interrupted-delete restart test, pending-export invalidation beyond re-reading at write time, and H7.
 - Local strict gate passed.

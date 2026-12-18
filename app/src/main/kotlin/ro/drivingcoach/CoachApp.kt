@@ -198,6 +198,7 @@ fun CoachApp(graph: AppGraph) {
                             }
                         }
                         item { RetentionSettings(graph, enabled = !serviceBusy) }
+                        item { DataSettings(graph, enabled = !serviceBusy) }
                         item {
                             val snapshot by garage.state.collectAsState()
                             snapshot.garage?.selection?.vehicleId?.let { id ->

@@ -189,6 +189,34 @@ class JournalTest : SessionClock {
         }
 
     @Test
+    fun eraseAllRemovesClosedTripsWithTheirEvidenceAndLeavesARecordingTripAlone() =
+        runBlocking {
+            writer.append("trip", sample(), listOf(event))
+            writer.checkpoint("trip", elapsed())
+            writer.finish("trip", TripOutcome.COMPLETED)
+            writer.open("live", "car", "adapter")
+            writer.append("live", sample(), listOf(event))
+            assertTrue(db.trips().checkpoint("trip", 1, 1) != null)
+            assertEquals(
+                1,
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+                    .deleteAll(),
+            )
+            assertNull(db.trips().trip("trip"))
+            assertNull(db.trips().checkpoint("trip", 1, 1))
+            assertTrue(db.trips().events("trip", 1, 1).isEmpty())
+            assertEquals(0L, db.trips().rawBytes())
+            assertTrue(db.trips().trip("live") != null)
+            assertEquals(
+                0,
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+                    .deleteAll(),
+            )
+        }
+
+    @Test
     fun sqliteFullCannotAdvanceCursor() =
         runBlocking {
             writer.append("trip", sample())
