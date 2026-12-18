@@ -52,7 +52,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
 | 010.3 | NOT_STARTED | H7 | — |
-| 011.1 | IN_PROGRESS | none | B62 (beta gate) |
+| 011.1 | IN_PROGRESS | none | B62 (beta gate) B75 |
 | 011.2 | NOT_STARTED | H8 | — |
 | 011.3 | NOT_STARTED | H1 H2 H3 H4 H5 H6 H7 H8 | — |
 | 011.4 | NOT_STARTED | H8 | — |
@@ -594,3 +594,12 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Tests: eight JVM tests for the series and one instrumented test for the stored trace (values, break, limit, unknown trip, expiry). The Compose chart and the dialog are not UI-tested.
 - Not done in 009.1: event markers on the chart, the optional consented local trace (needs stored location and a no-tile map decision), large-font and TalkBack checks on a device (H7), state restoration tests, and the live Trip screen's low-attention layout review.
 - Local strict gate passed.
+
+## B75 · Software candidate qualification records (011.1, software only) · 2026-12-19
+
+- Hosted result of B74: [run 50319057689](https://github.com/lucib0709/driving_coach/actions/runs/50319057689) on `d2edc39` passed every job (checks, API 26, API 36, build, verify-download). The first push of that batch (`2c29789`) failed only the style check and was superseded.
+- New `MigrationTest` builds a database from the exported SQL of each schema version 1 to 6, seeds each table without foreign keys with one synthetic row, opens it with the current code and checks the version, kept rows, the current table set and foreign keys. This closes the dedicated 6 to 7 migration gap noted in B72 and adds the intermediate versions. The hosted run decides whether it passes.
+- `tools/package.sh` now records the unsigned release APK in `build-info.json` (`unsignedRelease`: SHA-256, size, version, application id, permissions). The APK is only hashed. It is not delivered, installable or signed. The step fails if the release APK is missing.
+- [Checklist](../release/checklist.md) now states schema versions 1 to 7, the evidence list, a reproduce-the-build procedure and the upgrade evidence. [Compatibility](../release/compatibility.md) now covers the report and chart, score revisions, trip comparison, export and erase, developer traces and backup exclusion (manifest checked: `allowBackup=false`, extraction and backup rules present).
+- 011.1 stays IN_PROGRESS. Its dependencies 004.4, 006.3, 007.4 and 010.3 are not complete (they need H1 to H7 evidence), so this candidate is a software candidate only and no release claim is made. Not done: a clean-versus-cached build comparison written up from CI logs, and the final regression ledger once the dependencies close.
+- Local gate: tools tests, ktlint, architecture check and androidTest compile passed. The `package.sh` JSON shape was checked locally with a stub analyzer, so the first hosted run is the real test of it.

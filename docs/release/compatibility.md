@@ -31,6 +31,18 @@ Status of the current beta line. "Verified" means checked on a GitHub-hosted And
 | Source fusion | Deterministic engine. A default-off Developer Mode switch runs it in shadow on OBD speed and stores a separate distance and coverage figure for comparison. It never changes events, scores or the primary distance. GNSS is not fed: no speed-accuracy signal is recorded yet. |
 | Scoring | Experimental anticipation report only. The overall score stays unassessed until lateral motion is qualified. |
 | Distance | Observed OBD speed only, never bridged over gaps. |
+| Trip report | Facts and neutral observations from recorded events, with an evidence chart of adapter vehicle speed. The chart shows gaps as blanks, plots no phone motion or GNSS and has no event markers. Detailed readings expire, after which only totals and events remain. |
+| Reviewing events | A driver label on an event appends a linked score revision. Original events and earlier revisions stay. Concurrent edits to one event are reported as conflicts, not merged. |
+| Comparing trips | Rates per 100 km compare trips of the same vehicle and local day only above a minimum distance. There is no trend screen. |
+
+## Your data
+
+| Area | Status |
+|---|---|
+| Export | The Settings "Your data" panel writes trip summaries as JSON or CSV through the system document picker, with no location, identifiers or raw readings. |
+| Erase | Erasing trips is refused while recording. Garage entries and local keys are not erased by it. |
+| Developer traces | Opt-in passive capture of standard readings. Only vehicle speed keeps its value. Drafts are stored privately, labeled from a fixed set, integrity checked and exported only by the user. They are unverified and change no profile. |
+| Backup | Application data is excluded from cloud backup and device transfer. |
 
 ## Distribution
 
