@@ -96,4 +96,21 @@
     <string name="parked_diagnostics_uncalibrated">Pornit, dar indisponibil: verificarea de imobilitate a telefonului nu este calibrată, deci orice încercare este refuzată.</string>
     <string name="parked_diagnostics_no_path">Pornit, dar indisponibil: în această versiune nu este conectată nicio cerere de diagnostic live.</string>
     <string name="history_fusion">Distanță fuzionată (experimental): %1$.2f km, %2$.0f%% din timp acoperit</string>
+    <string name="trace_title">Urmă pasivă de viteză</string>
+    <string name="trace_detail">Înregistrează doar citirile vitezei vehiculului și momentul lor din legătura cursei, niciodată identificatori sau alte valori. Captarea este oprită implicit și se oprește când aplicația se închide. O ciornă salvată rămâne pe acest telefon până o exporți.</string>
+    <string name="trace_capture">Captează urma</string>
+    <string name="trace_counts">%1$d cadre captate, %2$d eliminate</string>
+    <string name="trace_refresh">Reîmprospătează</string>
+    <string name="trace_save">Salvează ciorna</string>
+    <string name="trace_clear">Șterge cadrele captate</string>
+    <string name="trace_saved">Ciorna a fost salvată pe acest telefon.</string>
+    <string name="trace_empty">Nu este încă nimic de salvat.</string>
+    <string name="trace_too_large">Ciorna este prea mare pentru a fi salvată.</string>
+    <string name="trace_failed">Ciorna nu a putut fi salvată.</string>
+    <string name="trace_saved_files">Ciorne salvate</string>
+    <string name="trace_export">Exportă</string>
+    <string name="trace_delete">Șterge</string>
+    <string name="trace_delete_all">Șterge toate ciornele salvate</string>
+    <string name="trace_exported">Ciorna a fost exportată.</string>
+    <string name="trace_export_failed">Ciorna nu a putut fi exportată.</string>
 </resources>

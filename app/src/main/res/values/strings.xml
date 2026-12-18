@@ -97,4 +97,21 @@
     <string name="parked_diagnostics_uncalibrated">On, but unavailable: the phone stillness check has not been calibrated, so every attempt is refused.</string>
     <string name="parked_diagnostics_no_path">On, but unavailable: no live diagnostic request is connected in this build.</string>
     <string name="history_fusion">Fused distance (experimental): %1$.2f km, %2$.0f%% of time covered</string>
+    <string name="trace_title">Passive speed trace</string>
+    <string name="trace_detail">Records only vehicle-speed readings and their timing from the trip link, never identifiers or other values. Capture is off by default and stops when the app closes. A saved draft stays on this phone until you export it.</string>
+    <string name="trace_capture">Capture trace</string>
+    <string name="trace_counts">%1$d frames captured, %2$d dropped</string>
+    <string name="trace_refresh">Refresh</string>
+    <string name="trace_save">Save draft</string>
+    <string name="trace_clear">Clear captured frames</string>
+    <string name="trace_saved">Draft saved on this phone.</string>
+    <string name="trace_empty">Nothing to save yet.</string>
+    <string name="trace_too_large">The draft is too large to save.</string>
+    <string name="trace_failed">The draft could not be saved.</string>
+    <string name="trace_saved_files">Saved drafts</string>
+    <string name="trace_export">Export</string>
+    <string name="trace_delete">Delete</string>
+    <string name="trace_delete_all">Delete all saved drafts</string>
+    <string name="trace_exported">Draft exported.</string>
+    <string name="trace_export_failed">The draft could not be exported.</string>
 </resources>

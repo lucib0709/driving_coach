@@ -21,6 +21,7 @@ import ro.drivingcoach.core.domain.LinkFailure
 import ro.drivingcoach.core.domain.MissingReason
 import ro.drivingcoach.core.domain.Observation
 import ro.drivingcoach.core.domain.Origin
+import ro.drivingcoach.core.domain.PollObserver
 import ro.drivingcoach.core.domain.ReadPurpose
 import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.SessionLease
@@ -54,6 +55,7 @@ internal class ElmTelemetrySource(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val synthetic: Boolean = false,
     private val verify: (InstanceId, ByteArray) -> IdentityEvidence = { _, _ -> IdentityEvidence.UNAVAILABLE },
+    private val observer: () -> PollObserver? = { null },
 ) : SetupSource {
     override fun observe(target: SetupTarget): Flow<SetupFrame> =
         flow {
@@ -312,6 +314,13 @@ internal class ElmTelemetrySource(
                         else -> PollOutcome.Invalid
                     }
                 scheduler.complete(request, status, received.nanos / 1000000)
+                // A diagnostic listener must never be able to disturb the link, so its failure is contained here.
+                if (!synthetic) {
+                    try {
+                        observer()?.polled(request, reading, received.nanos / 1000000, (received.nanos - sent.nanos) / 1000000)
+                    } catch (_: RuntimeException) {
+                    }
+                }
                 val latest = Observation("obd", Telemetry.Sample(received, signal, origin, reading), sent, bitmap.alias(request))
                 publish(resolver.frame(protocol, evidence, received, latest))
                 // No prompt means framing is lost. Never retry on a stale socket.

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
+import ro.drivingcoach.core.domain.PollObserver
 import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.SetupSource
 import ro.drivingcoach.core.domain.SetupTarget
@@ -18,6 +19,9 @@ class ConnectionSources(
     private val arbiter: SessionArbiter,
 ) {
     val directory = ClassicDirectory(context)
+
+    @Volatile
+    var observer: PollObserver? = null
 
     private fun config(file: String) =
         context.assets
@@ -74,6 +78,7 @@ class ConnectionSources(
             { id, bytes -> IdentityVault(context).compare(id, bytes) },
             SystemClock::elapsedRealtimeNanos,
             verify = { id, bytes -> IdentityVault(context).compare(id, bytes, enroll = false) },
+            observer = { observer },
         )
 
     suspend fun record(

@@ -1,5 +1,8 @@
 package ro.drivingcoach.core.application
 
+import ro.drivingcoach.core.domain.MissingReason
+import ro.drivingcoach.core.domain.PollObserver
+import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.StandardRead
 import java.security.MessageDigest
 
@@ -51,6 +54,38 @@ object Redactor {
         }
     }
 
+    // The same policy for a read the poll loop already decoded: only vehicle speed keeps its number.
+    fun fromReading(
+        request: StandardRead,
+        reading: Reading,
+        atMillis: Long,
+        latencyMillis: Long,
+        originMillis: Long,
+    ): TraceFrame {
+        val relative = (atMillis - originMillis).coerceAtLeast(0)
+        val latency = latencyMillis.coerceIn(0, 60_000).toInt()
+
+        fun frame(
+            status: TraceStatus,
+            value: Double? = null,
+            replayable: Boolean = true,
+        ) = TraceFrame(relative, request, status, latency, value, value?.let { request.signal?.unit }, replayable)
+        return when (reading) {
+            is Reading.Measured ->
+                if (request == StandardRead.VEHICLE_SPEED) {
+                    frame(TraceStatus.OK, reading.value)
+                } else {
+                    frame(TraceStatus.OK, replayable = false)
+                }
+            is Reading.Missing ->
+                when (reading.reason) {
+                    MissingReason.TIMEOUT -> frame(TraceStatus.TIMEOUT)
+                    MissingReason.UNSUPPORTED, MissingReason.TEMPORARY -> frame(TraceStatus.NO_DATA)
+                    else -> frame(TraceStatus.MALFORMED, replayable = false)
+                }
+        }
+    }
+
     // Single-byte numeric readings only. Unknown shapes and multi-byte payloads are dropped, never guessed at.
     private fun decodeSpeedOnly(
         request: StandardRead,
@@ -77,6 +112,23 @@ class TraceBuffer(
     var dropped = 0L
         private set
 
+    // Fed by the poll loop. Only an allowlisted read becomes a frame.
+    @Synchronized
+    fun recordPoll(
+        request: StandardRead,
+        reading: Reading,
+        atMillis: Long,
+        latencyMillis: Long,
+    ) {
+        if (paused || request.signal == null) return
+        val start = origin ?: atMillis.also { origin = it }
+        append(Redactor.fromReading(request, reading, atMillis, latencyMillis, start))
+    }
+
+    // Adapts this buffer to the listener the adapter module accepts.
+    fun observer(): PollObserver = PollObserver { request, reading, at, latency -> recordPoll(request, reading, at, latency) }
+
+    @Synchronized
     fun record(exchange: RawExchange) {
         if (paused) return
         val start = origin ?: exchange.atMillis.also { origin = it }
@@ -85,6 +137,10 @@ class TraceBuffer(
             dropped++
             return
         }
+        append(frame)
+    }
+
+    private fun append(frame: TraceFrame) {
         frames.addLast(frame)
         while (frames.size > maxFrames) {
             frames.removeFirst()
@@ -93,14 +149,17 @@ class TraceBuffer(
         expire(frame.relativeMillis)
     }
 
+    @Synchronized
     fun pause() {
         paused = true
     }
 
+    @Synchronized
     fun resume() {
         paused = false
     }
 
+    @Synchronized
     fun expire(nowRelativeMillis: Long) {
         while (frames.isNotEmpty() && nowRelativeMillis - frames.first().relativeMillis > maxAgeMillis) {
             frames.removeFirst()
@@ -108,12 +167,14 @@ class TraceBuffer(
         }
     }
 
+    @Synchronized
     fun clear() {
         frames.clear()
         origin = null
         dropped = 0
     }
 
+    @Synchronized
     fun snapshot(): List<TraceFrame> = frames.toList()
 }
 

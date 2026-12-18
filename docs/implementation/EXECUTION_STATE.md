@@ -28,7 +28,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 003.4 | SOFTWARE_READY | H1 H2 | B50–B51 |
 | 004.1 | IN_PROGRESS | H2 H3 | B65 |
 | 004.2 | IN_PROGRESS | H3 | B59 |
-| 004.3 | IN_PROGRESS | H3 H7 | B59 B67 |
+| 004.3 | IN_PROGRESS | H3 H7 | B59 B67 B68 |
 | 004.4 | IN_PROGRESS | H3 | B59 |
 | 005.1 | SOFTWARE_READY | H5 | B47–B49 |
 | 005.2 | SOFTWARE_READY | none | B53–B54 |
@@ -522,3 +522,13 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Driver picker (002.3 gap): `GarageService` can add a driver only after that person's consent is acknowledged, selects only drivers whose consent is in force, and revokes consent, which also clears the selection. Garage shows a Drivers section once a vehicle exists (it stays out of an empty garage so the first "Add a vehicle" heading keeps its place). EN and RO strings. A new `GarageUiTest.driverNeedsConsentThenCanBeSelectedAndWithdrawn` exercises it; the hosted run decides whether it passes. The locale-change UI test remains open: app language switching exists only on API 33 and later.
 - Trace tooling (004.3 software, no UI, not connected to any adapter): `Redactor` keeps an exchange only if its request is on the code-owned allowlist, keeps a decoded value only for single-byte vehicle speed, drops every other payload and marks the frame unreplayable. `TraceBuffer` is bounded by count and age and can pause, resume, expire and clear. `TraceReplay` reads stored frames only. `DraftExporter` writes versioned, explicitly unverified JSON with a SHA-256 integrity digest, CSV with formula-text guards and a strict safe file-name check. Unit tests inject VIN-shaped canaries and confirm they appear in no frame or export. Not done: private file storage, the document-picker export, trace and draft screens, and profile-draft annotations.
 - Ledger table corrected for 001.1 to 001.5 and 002.1 to 003.2 (all have hosted-green evidence in the entries named in the table). Statuses still mean software only.
+
+## B68 · Passive trace capture, private draft storage and picker export · 2026-12-18
+
+- Hosted result of B67: [run 50144619222](https://github.com/lucib0709/driving_coach/actions/runs/50144619222) passed every job, including both emulators with the new driver test.
+- `PollObserver` (domain) is a listener for standard reads the poll loop already makes. `ElmTelemetrySource` calls it after each live read with the decoded reading and timing only, never raw bytes, and contains any listener failure. It cannot send anything and the synthetic replay path never calls it.
+- `Redactor.fromReading` applies the same policy as the byte path: only vehicle speed keeps its number, other readings keep status and timing and are marked unreplayable. `TraceBuffer.recordPoll` and `observer()` feed it, and the buffer is now synchronized because the poll thread and the screen use it together.
+- App: capture is off by default, never persisted and held process-wide. A Developer Mode panel shows counts, saves a draft to private storage, clears frames, exports a saved draft through the system document picker and deletes drafts. `TraceFiles` writes through a temporary file, never overwrites, caps size (1 MiB) and count (10, oldest removed), and refuses to read a file whose integrity digest no longer matches. EN and RO strings.
+- Tests: one new JVM test (poll mapping, pause) and four new instrumented tests for `TraceFiles`. The picker itself is not automated.
+- Not done: profile-draft annotations, a replay screen over saved drafts, the locale-change UI test. No diagnostic request is sent by any of this and no profile is changed.
+- Local strict gate passed (tools tests, ktlint, architecture, profiles, analytics, JVM tests, replay, lint, debug and release builds, offline APK and bundled-asset checks, androidTest compile).

@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ro.drivingcoach.core.domain.MissingReason
+import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.StandardRead
 
 class DiagnosticTraceTest {
@@ -99,5 +101,31 @@ class DiagnosticTraceTest {
         for (bad in listOf("../x.csv", "a/b.csv", "..", ".hidden", "", "x".repeat(65), "tracé.csv", "a b.csv")) {
             assertNull(bad, DraftExporter.safeFileName(bad))
         }
+    }
+
+    @Test
+    fun passivePollsKeepOnlySpeedValuesAndMapMissingReadingsToStatuses() {
+        val buffer = TraceBuffer()
+        val observer = buffer.observer()
+        observer.polled(StandardRead.VEHICLE_SPEED, Reading.Measured(42.0), 5_000, 30)
+        observer.polled(StandardRead.ENGINE_RPM, Reading.Measured(2_150.0), 5_100, 30)
+        observer.polled(StandardRead.VEHICLE_SPEED, Reading.Missing(MissingReason.TIMEOUT), 5_200, 900)
+        observer.polled(StandardRead.VEHICLE_SPEED, Reading.Missing(MissingReason.TEMPORARY), 5_300, 20)
+        observer.polled(StandardRead.VEHICLE_SPEED, Reading.Missing(MissingReason.INVALID), 5_400, 20)
+        observer.polled(StandardRead.SUPPORTED_01_20, Reading.Measured(1.0), 5_500, 20)
+        val frames = buffer.snapshot()
+        assertEquals(5, frames.size)
+        assertEquals(42.0, frames[0].value!!, 0.0)
+        assertNull(frames[1].value)
+        assertFalse(frames[1].replayable)
+        assertEquals(
+            listOf(TraceStatus.OK, TraceStatus.OK, TraceStatus.TIMEOUT, TraceStatus.NO_DATA, TraceStatus.MALFORMED),
+            frames.map { it.status },
+        )
+        assertEquals(0L, frames[0].relativeMillis)
+        assertEquals(400L, frames[4].relativeMillis)
+        buffer.pause()
+        observer.polled(StandardRead.VEHICLE_SPEED, Reading.Measured(50.0), 6_000, 30)
+        assertEquals(5, buffer.snapshot().size)
     }
 }

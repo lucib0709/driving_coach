@@ -18,6 +18,7 @@ import ro.drivingcoach.core.application.ReconnectPolicy
 import ro.drivingcoach.core.application.RecordingSessionCoordinator
 import ro.drivingcoach.core.application.SessionAnalysis
 import ro.drivingcoach.core.application.SessionLauncher
+import ro.drivingcoach.core.application.TraceBuffer
 import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.IdSource
@@ -25,6 +26,7 @@ import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.InterruptedTrip
 import ro.drivingcoach.core.domain.LinkException
 import ro.drivingcoach.core.domain.LinkFailure
+import ro.drivingcoach.core.domain.PollObserver
 import ro.drivingcoach.core.domain.Powertrain
 import ro.drivingcoach.core.domain.RuleSet
 import ro.drivingcoach.core.domain.SessionClock
@@ -73,6 +75,15 @@ class AppGraph(
 
     private val repository = RoomGarageRepository(database)
     private val sources = ConnectionSources(context, arbiter)
+    val traceFiles = TraceFiles(java.io.File(context.filesDir, "traces"))
+
+    init {
+        sources.observer =
+            PollObserver { request, reading, at, latency ->
+                if (capturing) sharedTrace.recordPoll(request, reading, at, latency)
+            }
+    }
+
     val garageService = GarageService(repository, catalog)
     val connection =
         ConnectVehicle(
@@ -310,6 +321,16 @@ class AppGraph(
         return if (config.isNull("imuStillVarianceLimit")) DiagnosticsReadiness.UNCALIBRATED else DiagnosticsReadiness.NO_PROBE_PATH
     }
 
+    // Default off and never persisted: capture stops when the app process ends. It listens to speed polls the link already
+    // makes, keeps no raw bytes, and cannot send anything. State is process-wide so a recreated activity cannot lose it.
+    val trace get() = sharedTrace
+
+    fun traceCapture() = capturing
+
+    fun setTraceCapture(enabled: Boolean) {
+        capturing = enabled
+    }
+
     fun experimentalEvents() = preferences.getBoolean("experimental_events", true)
 
     fun setExperimentalEvents(enabled: Boolean) {
@@ -320,6 +341,10 @@ class AppGraph(
     private companion object {
         val arbiter = SessionArbiter()
         val startup = Mutex()
+        val sharedTrace = TraceBuffer()
+
+        @Volatile
+        var capturing = false
         var recovered: List<InterruptedTrip>? = null
     }
 }

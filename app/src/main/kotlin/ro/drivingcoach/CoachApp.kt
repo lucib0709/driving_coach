@@ -245,6 +245,7 @@ fun CoachApp(graph: AppGraph) {
                                             },
                                         ),
                                     )
+                                    TracePanel(graph)
                                     OutlinedButton(
                                         onClick = {
                                             showCodes = true
