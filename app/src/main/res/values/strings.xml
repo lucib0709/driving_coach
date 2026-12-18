@@ -138,4 +138,11 @@
     <string name="data_erased">Trip data erased.</string>
     <string name="data_erase_recording">Stop the current trip before erasing.</string>
     <string name="data_erase_failed">Erasing failed. Check History and try again.</string>
+    <string name="history_filter">Showing: %1$s</string>
+    <string name="history_filter_all">all vehicles</string>
+    <string name="history_cohort_title">Comparable trips</string>
+    <string name="history_cohort_note">Only completed trips with the same vehicle and rule version are added together. Rates are experimental and count every detected event.</string>
+    <string name="history_cohort_line">%1$s · rules %2$s: %3$d trips, %4$.1f km</string>
+    <string name="history_cohort_rate">%1$.1f events per 100 km</string>
+    <string name="history_cohort_short">Not enough distance for a rate yet: at least %1$.0f km of completed trips are needed.</string>
 </resources>

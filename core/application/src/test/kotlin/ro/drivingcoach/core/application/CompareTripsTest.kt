@@ -1,0 +1,103 @@
+package ro.drivingcoach.core.application
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripSummary
+import java.time.LocalDate
+import java.time.ZoneId
+
+class CompareTripsTest {
+    private fun trip(
+        id: String,
+        vehicle: String = "A",
+        start: Long = 0,
+        meters: Double? = 10_000.0,
+        events: Long? = 2,
+        rules: String = "r1",
+        outcome: TripOutcome = TripOutcome.COMPLETED,
+        quarantined: Boolean = false,
+    ) = TripSummary(id, vehicle, start, 600_000_000_000, outcome, meters, events, rules, false, quarantined)
+
+    @Test
+    fun theRateIsTotalEventsOverTotalDistanceNotAnAverageOfTripRates() {
+        // 1 event over 1 km and 9 events over 99 km: a mean of rates would give 505, the direct sum gives 10 per 100 km.
+        val stats =
+            CompareTrips
+                .cohorts(
+                    listOf(trip("a", meters = 1_000.0, events = 1), trip("b", meters = 99_000.0, events = 9)),
+                    5.0,
+                ).single()
+        assertEquals(10.0, stats.ratePer100Km!!, 1e-9)
+        assertEquals(2, stats.usedTrips)
+        assertEquals(100_000.0, stats.distanceMeters, 0.0)
+        assertEquals(1_200_000_000_000, stats.observedNanos)
+    }
+
+    @Test
+    fun differentVehiclesAndRuleVersionsNeverCombine() {
+        val rows = listOf(trip("1"), trip("2", vehicle = "B"), trip("3", rules = "r2"), trip("4"))
+        val stats = CompareTrips.cohorts(rows, 1.0)
+        assertEquals(3, stats.size)
+        assertEquals(2, stats.first().usedTrips)
+        assertEquals(setOf(Cohort("A", "r1"), Cohort("B", "r1"), Cohort("A", "r2")), stats.map { it.cohort }.toSet())
+    }
+
+    @Test
+    fun incompleteQuarantinedAndUnmeasuredTripsStayOutOfTheSums() {
+        val rows =
+            listOf(
+                trip("ok"),
+                trip("cut", outcome = TripOutcome.INTERRUPTED),
+                trip("bad", quarantined = true),
+                trip("nodist", meters = null),
+                trip("noevents", events = null),
+            )
+        val stats = CompareTrips.cohorts(rows, 1.0).single()
+        assertEquals(5, stats.trips)
+        assertEquals(1, stats.usedTrips)
+        assertEquals(10_000.0, stats.distanceMeters, 0.0)
+        assertEquals(2L, stats.events)
+    }
+
+    @Test
+    fun tooLittleDistanceGivesNoRateAndEmptyHistoryGivesNothing() {
+        assertNull(CompareTrips.cohorts(listOf(trip("a", meters = 1_000.0)), 5.0).single().ratePer100Km)
+        assertNotNull(CompareTrips.cohorts(listOf(trip("a", meters = 5_000.0)), 5.0).single().ratePer100Km)
+        assertNull(CompareTrips.cohorts(listOf(trip("a", meters = 0.0, events = 0)), 0.0).single().ratePer100Km)
+        assertTrue(CompareTrips.cohorts(emptyList(), 5.0).isEmpty())
+    }
+
+    @Test
+    fun filtersReturnOnlyRequestedRowsAndKeepTiedTimestamps() {
+        val rows = listOf(trip("1", start = 100), trip("2", "B", start = 100), trip("3", start = 200), trip("4", start = 300))
+        assertEquals(listOf("1", "3", "4"), CompareTrips.filter(rows, HistoryFilter(vehicleId = "A")).map { it.id })
+        assertEquals(listOf("1", "2", "3"), CompareTrips.filter(rows, HistoryFilter(fromUtc = 100, untilUtc = 300)).map { it.id })
+        assertEquals(listOf("3"), CompareTrips.filter(rows, HistoryFilter("A", 150, 300)).map { it.id })
+        assertEquals(rows, CompareTrips.filter(rows, HistoryFilter()))
+        assertTrue(CompareTrips.filter(emptyList(), HistoryFilter("A")).isEmpty())
+    }
+
+    @Test
+    fun localDayBoundariesFollowTheZoneAcrossDaylightSavingChanges() {
+        val zone = ZoneId.of("Europe/Bucharest")
+        // 2026-03-29 has 23 hours in Bucharest (clocks go forward at 03:00). 2026-10-25 has 25 hours.
+        val spring = HistoryFilter.localDays(LocalDate.of(2026, 3, 29), LocalDate.of(2026, 3, 29), zone)
+        assertEquals(23 * 3_600_000L, spring.untilUtc!! - spring.fromUtc!!)
+        val autumn = HistoryFilter.localDays(LocalDate.of(2026, 10, 25), LocalDate.of(2026, 10, 25), zone)
+        assertEquals(25 * 3_600_000L, autumn.untilUtc!! - autumn.fromUtc!!)
+        val span = HistoryFilter.localDays(LocalDate.of(2026, 3, 28), LocalDate.of(2026, 3, 30), zone)
+        assertEquals((24 + 23 + 24) * 3_600_000L, span.untilUtc!! - span.fromUtc!!)
+        // The last instant of the day belongs to it and the next instant does not.
+        val rows = listOf(trip("in", start = spring.untilUtc!! - 1), trip("out", start = spring.untilUtc!!))
+        assertEquals(listOf("in"), CompareTrips.filter(rows, spring).map { it.id })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aReversedDateRangeIsRejected() {
+        HistoryFilter.localDays(LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 1), ZoneId.of("UTC"))
+    }
+}

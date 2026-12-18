@@ -137,4 +137,11 @@
     <string name="data_erased">Datele curselor au fost șterse.</string>
     <string name="data_erase_recording">Oprește cursa curentă înainte de ștergere.</string>
     <string name="data_erase_failed">Ștergerea a eșuat. Verifică Istoricul și încearcă din nou.</string>
+    <string name="history_filter">Se afișează: %1$s</string>
+    <string name="history_filter_all">toate vehiculele</string>
+    <string name="history_cohort_title">Curse comparabile</string>
+    <string name="history_cohort_note">Se adună doar cursele complete cu același vehicul și aceeași versiune a regulilor. Ratele sunt experimentale și numără fiecare eveniment detectat.</string>
+    <string name="history_cohort_line">%1$s · reguli %2$s: %3$d curse, %4$.1f km</string>
+    <string name="history_cohort_rate">%1$.1f evenimente la 100 km</string>
+    <string name="history_cohort_short">Distanță insuficientă pentru o rată: sunt necesari cel puțin %1$.0f km de curse complete.</string>
 </resources>

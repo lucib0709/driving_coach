@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -39,6 +40,8 @@ import ro.drivingcoach.core.analytics.AnnotationLedger
 import ro.drivingcoach.core.analytics.DimensionScore
 import ro.drivingcoach.core.analytics.Exposure
 import ro.drivingcoach.core.analytics.ScoringPipeline
+import ro.drivingcoach.core.application.CompareTrips
+import ro.drivingcoach.core.application.HistoryFilter
 import ro.drivingcoach.core.designsystem.Panel
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.EventType
@@ -67,6 +70,7 @@ internal fun HistoryScreen(
     var refresh by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf<TripSummary?>(null) }
+    var vehicleFilter by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var export by remember { mutableStateOf<TripSummary?>(null) }
@@ -138,7 +142,24 @@ internal fun HistoryScreen(
         } else if (summaries.isEmpty()) {
             item { Panel { Text(stringResource(R.string.no_history)) } }
         } else {
-            val comparable = comparableDistance(summaries)
+            val known = summaries.map { it.vehicleId }.distinct()
+            val activeFilter = vehicleFilter?.takeIf { it in known }
+            val visible = CompareTrips.filter(summaries, HistoryFilter(vehicleId = activeFilter))
+            if (known.size > 1) {
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            val next = known.indexOf(activeFilter) + 1
+                            vehicleFilter = known.getOrNull(next)
+                        },
+                        modifier = Modifier.testTag("history-filter"),
+                    ) {
+                        val label = activeFilter?.let { vehicles[it] ?: stringResource(R.string.history_vehicle_removed) }
+                        Text(stringResource(R.string.history_filter, label ?: stringResource(R.string.history_filter_all)))
+                    }
+                }
+            }
+            val comparable = comparableDistance(visible)
             if (comparable != null) {
                 val (vehicle, count, kilometers) = comparable
                 item {
@@ -155,7 +176,39 @@ internal fun HistoryScreen(
                     }
                 }
             }
-            items(summaries, key = { it.id }) { row ->
+            rules?.let { active ->
+                val cohorts = CompareTrips.cohorts(visible, active.quality.scoreMinEligibleKm)
+                if (cohorts.isNotEmpty()) {
+                    item {
+                        Panel {
+                            Text(stringResource(R.string.history_cohort_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.history_cohort_note))
+                            cohorts.forEach { stats ->
+                                val name = vehicles[stats.cohort.vehicleId] ?: stringResource(R.string.history_vehicle_removed)
+                                Text(
+                                    stringResource(
+                                        R.string.history_cohort_line,
+                                        name,
+                                        stats.cohort.rules.take(24),
+                                        stats.usedTrips,
+                                        stats.distanceMeters / 1000.0,
+                                    ),
+                                    Modifier.testTag("cohort-line"),
+                                )
+                                val rate = stats.ratePer100Km
+                                Text(
+                                    if (rate != null) {
+                                        stringResource(R.string.history_cohort_rate, rate)
+                                    } else {
+                                        stringResource(R.string.history_cohort_short, stats.minimumKm)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            items(visible, key = { it.id }) { row ->
                 Panel {
                     Text(DateFormat.getDateTimeInstance().format(Date(row.startUtc)), style = MaterialTheme.typography.titleMedium)
                     Text(vehicles[row.vehicleId] ?: stringResource(R.string.history_vehicle_removed))

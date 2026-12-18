@@ -47,7 +47,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.2 | IN_PROGRESS | none | B61 |
 | 008.3 | IN_PROGRESS | none | B59–B61 |
 | 009.1 | IN_PROGRESS | H7 | B58 |
-| 009.2 | IN_PROGRESS | none | B58–B61 |
+| 009.2 | IN_PROGRESS | none | B58–B61 B71 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
@@ -550,4 +550,13 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Erase: `DataEraser` removes every closed trip (chunks, events, feedback and fusion figures go with it through the existing cascade) and then the saved trace drafts and captured frames. It refuses while a trip is recording or starting, and the button is disabled in that state. A trip still being recorded is never touched. The dialog says that exported copies are not recalled and that flash storage is not securely wiped. Vehicles, drivers and the selection are not part of this action and keep their own removal paths.
 - Tests: six JVM tests (no identifiers, vehicle labelling, formula text, missing values, fusion coverage, preview, refusal while recording, failure) and one instrumented test that erases a closed trip with its evidence while a recording trip survives. The picker and dialog are not UI-automated.
 - Not done in 009.3: erasing the garage and local keys in one action, an interrupted-delete restart test, pending-export invalidation beyond re-reading at write time, and H7.
+- Local strict gate passed.
+
+## B71 · Comparable-cohort statistics and history filter (009.2 software) · 2026-12-18
+
+- Hosted result of B70: [run 50256942804](https://github.com/lucib0709/driving_coach/actions/runs/50256942804) on `381563e` passed every job on its third attempt. Attempt 1 failed `GarageUiTest.editingOneVehicleLeavesTheOtherUnchanged` on API 36 only (code this change set did not touch; passed on rerun, cause not investigated). Attempt 2 hit the known KSP plugin-resolution failure four times in the setup step. No workflow was changed and no check was disabled.
+- `CompareTrips` (application): `filter` keeps rows matching vehicle and a half-open UTC range, `HistoryFilter.localDays` turns local calendar days into exact UTC bounds with the zone rules (23 and 25 hour days tested for Europe/Bucharest), and `cohorts` groups only by vehicle plus rule version. A cohort rate is total events over total distance per 100 km, never a mean of per-trip rates, and it is withheld below the configured minimum eligible distance (`scoreMinEligibleKm`). Interrupted, quarantined and unmeasured trips are counted in the trip total but stay out of the sums.
+- History screen: a vehicle filter button (shown with more than one vehicle) and a "Comparable trips" panel with per-cohort trips, kilometres and rate or a plain "not enough distance" line. EN and RO strings. The rate counts every detected event and is labelled experimental; the exposure-eligible rate needs eligible distance per trip, which the history rows do not carry.
+- Tests: seven JVM tests (direct-sum rate, cohort separation, exclusions, insufficient distance, filters with tied timestamps, DST day lengths, reversed range). The screen change is not UI-tested.
+- Not done in 009.2: a trend screen, a date-range control, revised-versus-original score display (needs 008.2 score revisions), and a thousands-of-records performance test.
 - Local strict gate passed.
