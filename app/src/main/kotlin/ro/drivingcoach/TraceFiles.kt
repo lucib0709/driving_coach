@@ -46,7 +46,7 @@ class TraceFiles(
             .orEmpty()
             .filter { it.isFile && it.name.endsWith(".json") && DraftExporter.safeFileName(it.name) != null }
             .map { it.name }
-            .sortedDescending()
+            .sortedByDescending { it.removeSuffix(".json") }
 
     // Returns the stored text only if it still carries a valid integrity digest. A file with changed frames is refused.
     fun read(name: String): String? {
