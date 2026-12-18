@@ -10,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.EventType
 import ro.drivingcoach.core.domain.GapReason
@@ -214,6 +215,61 @@ class JournalTest : SessionClock {
                     .RoomTripHistory(db)
                     .deleteAll(),
             )
+        }
+
+    private val rescorer =
+        ro.drivingcoach.core.domain.Rescorer { evidence, feedback ->
+            // Stand-in for the pinned rules: each set-aside event lowers the figure by ten.
+            ro.drivingcoach.core.domain.ScoreFigures(
+                100.0 - 10.0 * feedback.size,
+                null,
+                evidence.rows.size - feedback.size,
+                feedback.size,
+                0,
+                evidence.rows.size,
+            )
+        }
+
+    @Test
+    fun annotationsAppendLinkedRevisionsAndAreIdempotentAndGuardedAgainstStaleEdits() =
+        runBlocking {
+            writer.append("trip", sample(), listOf(event))
+            writer.checkpoint("trip", elapsed())
+            writer.finish("trip", TripOutcome.COMPLETED)
+            val history =
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+            val key =
+                history
+                    .details("trip")!!
+                    .rows
+                    .single()
+                    .id
+            val feedback = ro.drivingcoach.core.domain.EventFeedback.FALSE_POSITIVE
+            assertEquals(0, history.details("trip")!!.revision)
+            assertEquals(AnnotationResult.Applied(1), history.annotate("trip", key, feedback, 0, "c1", rescorer))
+            // The same command again writes nothing, even though its expected revision is now stale.
+            assertEquals(AnnotationResult.Duplicate(1), history.annotate("trip", key, feedback, 0, "c1", rescorer))
+            assertEquals(AnnotationResult.Unchanged(1), history.annotate("trip", key, feedback, 1, "c2", rescorer))
+            assertEquals(AnnotationResult.Conflict(1), history.annotate("trip", key, null, 0, "c3", rescorer))
+            assertEquals(AnnotationResult.NotFound, history.annotate("trip", "9.9.9", feedback, 1, "c4", rescorer))
+            assertEquals(AnnotationResult.Unavailable, history.annotate("trip", key, null, 1, "c5", { _, _ -> null }))
+            assertEquals(AnnotationResult.Applied(2), history.annotate("trip", key, null, 1, "c6", rescorer))
+            val revisions = history.revisions("trip")
+            assertEquals(listOf(1, 2), revisions.map { it.revision })
+            assertEquals(listOf(null, 1), revisions.map { it.supersedes })
+            assertEquals(100.0, revisions[0].before.anticipation!!, 0.0)
+            assertEquals(90.0, revisions[0].after.anticipation!!, 0.0)
+            assertEquals(revisions[0].after, revisions[1].before)
+            assertEquals(100.0, revisions[1].after.anticipation!!, 0.0)
+            assertEquals(1, revisions[0].after.excluded)
+            assertEquals(1, revisions[0].after.raw)
+            assertNull(revisions[1].choice)
+            assertTrue(history.details("trip")!!.feedback.isEmpty())
+            assertEquals(2, history.details("trip")!!.revision)
+            assertEquals(1, history.all().size)
+            assertEquals(1, history.deleteAll())
+            assertTrue(history.revisions("trip").isEmpty())
         }
 
     @Test

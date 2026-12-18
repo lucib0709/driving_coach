@@ -153,3 +153,33 @@ data class EventFeedbackEntity(
     val kind: String?,
     val utcMillis: Long,
 )
+
+data class FiguresColumns(
+    val anticipation: Double?,
+    val unassessedReason: String?,
+    val included: Int,
+    val excluded: Int,
+    val suppressed: Int,
+    val raw: Int,
+)
+
+@Entity(
+    tableName = "score_revision",
+    primaryKeys = ["tripId", "revision"],
+    foreignKeys = [
+        ForeignKey(entity = TripEntity::class, parentColumns = ["tripId"], childColumns = ["tripId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [androidx.room.Index("tripId", "commandId", unique = true)],
+)
+data class ScoreRevisionEntity(
+    val tripId: String,
+    val revision: Int,
+    val supersedes: Int?,
+    val commandId: String,
+    val eventKey: String,
+    val choice: String?,
+    val utcMillis: Long,
+    val rules: String,
+    @androidx.room.Embedded(prefix = "before_") val before: FiguresColumns,
+    @androidx.room.Embedded(prefix = "after_") val after: FiguresColumns,
+)

@@ -34,19 +34,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ro.drivingcoach.core.analytics.Annotation
-import ro.drivingcoach.core.analytics.AnnotationKind
-import ro.drivingcoach.core.analytics.AnnotationLedger
-import ro.drivingcoach.core.analytics.DimensionScore
-import ro.drivingcoach.core.analytics.Exposure
-import ro.drivingcoach.core.analytics.ScoringPipeline
 import ro.drivingcoach.core.application.CompareTrips
 import ro.drivingcoach.core.application.HistoryFilter
 import ro.drivingcoach.core.designsystem.Panel
+import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.EventType
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.RuleSet
+import ro.drivingcoach.core.domain.ScoreFigures
+import ro.drivingcoach.core.domain.ScoreRevision
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
 import java.text.DateFormat
@@ -63,7 +60,8 @@ internal fun HistoryScreen(
     var details by remember { mutableStateOf<TripSummary?>(null) }
     var feedbackVersion by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
-    var feedbackError by remember { mutableStateOf(false) }
+    var feedbackError by remember { mutableStateOf<Int?>(null) }
+    var revisions by remember { mutableStateOf<List<ScoreRevision>>(emptyList()) }
     var evidence by remember { mutableStateOf<RecordedEvents?>(null) }
     var rows by remember { mutableStateOf<List<TripSummary>?>(null) }
     var budget by remember { mutableIntStateOf(20) }
@@ -113,9 +111,11 @@ internal fun HistoryScreen(
         }
     LaunchedEffect(history, details, feedbackVersion) {
         evidence = null
+        revisions = emptyList()
         details?.let { row ->
             try {
                 evidence = history.details(row.id)
+                revisions = history.revisions(row.id)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
@@ -250,17 +250,34 @@ internal fun HistoryScreen(
             onDismissRequest = { details = null },
             title = { Text(stringResource(R.string.history_report)) },
             text = {
-                ReportEvidence(row, report, rules, !editing, feedbackError) { eventKey, choice ->
+                ReportEvidence(row, report, rules, !editing, feedbackError, revisions) { eventKey, choice ->
                     editing = true
                     scope.launch {
                         try {
-                            history.recordFeedback(row.id, eventKey, choice)
+                            val current = report ?: return@launch
+                            val outcome =
+                                history.annotate(
+                                    row.id,
+                                    eventKey,
+                                    choice,
+                                    current.revision,
+                                    java.util.UUID
+                                        .randomUUID()
+                                        .toString(),
+                                    ScoreRescoring.rescorer(rules, row),
+                                )
+                            feedbackError =
+                                when (outcome) {
+                                    is AnnotationResult.Applied, is AnnotationResult.Duplicate, is AnnotationResult.Unchanged -> null
+                                    is AnnotationResult.Conflict -> R.string.history_report_changed
+                                    AnnotationResult.Unavailable -> R.string.history_revision_unavailable
+                                    AnnotationResult.NotFound -> R.string.history_error
+                                }
                             feedbackVersion++
-                            feedbackError = false
                         } catch (failure: CancellationException) {
                             throw failure
                         } catch (_: Exception) {
-                            feedbackError = true
+                            feedbackError = R.string.history_error
                         } finally {
                             editing = false
                         }
@@ -317,28 +334,45 @@ private fun ReportEvidence(
     evidence: RecordedEvents?,
     rules: RuleSet?,
     editable: Boolean,
-    failed: Boolean,
+    failed: Int?,
+    revisions: List<ScoreRevision>,
     onFeedback: (String, EventFeedback?) -> Unit,
 ) {
     var eventsShown by remember(summary.id) { mutableIntStateOf(20) }
-    val exposure = exposure(summary, evidence)
-    val versionMatches = rules != null && evidence?.rules == "${rules.version}-${rules.digest}"
-    val anticipation =
-        if (rules != null && evidence != null && versionMatches && exposure != null) {
-            val annotations = evidence.feedback.map { (id, kind) -> Annotation(id, AnnotationKind.valueOf(kind.name), revoked = false) }
-            ScoringPipeline.run(evidence.rows, exposure, rules.score, rules.quality, AnnotationLedger(annotations)).report.anticipation
-        } else {
-            null
-        }
+    val figures = if (evidence == null) null else ScoreRescoring.figures(rules, summary, evidence, evidence.feedback)
+    val exposure = if (evidence == null) null else ScoreRescoring.exposure(summary, evidence)
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (failed) Text(stringResource(R.string.history_error))
-        if (anticipation is DimensionScore.Assessed) {
-            Text(stringResource(R.string.history_anticipation_score, anticipation.value))
+        failed?.let { Text(stringResource(it)) }
+        val anticipation = figures?.anticipation
+        if (anticipation != null) {
+            Text(stringResource(R.string.history_anticipation_score, anticipation))
         } else {
             Text(stringResource(R.string.history_anticipation_missing))
         }
         Text(stringResource(R.string.history_unassessed))
         exposure?.let { Text(stringResource(R.string.history_lower_coverage, it.movingTimeCoverage * 100)) }
+        figures?.let { Text(stringResource(R.string.history_counts, it.raw, it.excluded, it.suppressed)) }
+        if (revisions.isNotEmpty()) {
+            Text(stringResource(R.string.history_revisions_title), style = MaterialTheme.typography.titleSmall)
+            revisions.forEach { revision ->
+                val action =
+                    when (revision.choice) {
+                        EventFeedback.NECESSARY -> R.string.feedback_necessary
+                        EventFeedback.FALSE_POSITIVE -> R.string.feedback_false
+                        null -> R.string.feedback_undo
+                    }
+                Text(
+                    stringResource(
+                        R.string.history_revision_line,
+                        revision.revision,
+                        stringResource(action),
+                        scoreText(revision.before),
+                        scoreText(revision.after),
+                    ),
+                    Modifier.testTag("revision-${revision.revision}"),
+                )
+            }
+        }
         val events =
             evidence
                 ?.rows
@@ -379,20 +413,6 @@ private fun eventLabel(type: EventType): Int =
         EventType.E10 -> R.string.history_e10
     }
 
-private fun exposure(
-    summary: TripSummary,
-    evidence: RecordedEvents?,
-): Exposure? {
-    if (evidence == null ||
-        evidence.algorithm != "speed-experimental-v1" ||
-        evidence.limitReached ||
-        evidence.rows.size.toLong() != summary.eventCount ||
-        summary.outcome != TripOutcome.COMPLETED
-    ) {
-        return null
-    }
-    val time = summary.observedNanos?.takeIf { it > 0 } ?: return null
-    val moving = evidence.eligibleMovingNanos?.takeIf { it in 1..time } ?: return null
-    val distance = evidence.eligibleDistanceMeters?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
-    return Exposure(distance / 1000, moving.toDouble() / time)
-}
+@Composable
+private fun scoreText(figures: ScoreFigures): String =
+    figures.anticipation?.let { stringResource(R.string.history_score_value, it) } ?: stringResource(R.string.history_score_none)

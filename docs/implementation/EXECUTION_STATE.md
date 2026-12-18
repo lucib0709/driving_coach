@@ -44,7 +44,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.3 | SOFTWARE_READY | none | B14 |
 | 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | IN_PROGRESS | none | B59 |
-| 008.2 | IN_PROGRESS | none | B61 |
+| 008.2 | IN_PROGRESS | none | B61 B72 |
 | 008.3 | IN_PROGRESS | none | B59–B61 |
 | 009.1 | IN_PROGRESS | H7 | B58 |
 | 009.2 | IN_PROGRESS | none | B58–B61 B71 |
@@ -559,4 +559,14 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - History screen: a vehicle filter button (shown with more than one vehicle) and a "Comparable trips" panel with per-cohort trips, kilometres and rate or a plain "not enough distance" line. EN and RO strings. The rate counts every detected event and is labelled experimental; the exposure-eligible rate needs eligible distance per trip, which the history rows do not carry.
 - Tests: seven JVM tests (direct-sum rate, cohort separation, exclusions, insufficient distance, filters with tied timestamps, DST day lengths, reversed range). The screen change is not UI-tested.
 - Not done in 009.2: a trend screen, a date-range control, revised-versus-original score display (needs 008.2 score revisions), and a thousands-of-records performance test.
+- Local strict gate passed.
+
+## B72 · Score revisions with an audit trail (008.2 software) · 2026-12-18
+
+- Hosted result of B71: [run 50284724148](https://github.com/lucib0709/driving_coach/actions/runs/50284724148) on `cad6e61` passed every job on the first attempt.
+- Replaces `recordFeedback` with `TripHistory.annotate`, one command that writes the event choice and an append-only `score_revision` row in the same transaction. Each row holds a revision number, the revision it supersedes, a command ID, the event key, the fixed choice (a null choice is an undo, there is no free-text reason), the time, the rule version, and the figures before and after (anticipation value or the reason it is unassessed, included, set-aside, overlapping and raw event counts). Revision 1's "before" is the original figure. Room database version 7 (additive auto-migration 6 to 7, schema `7.json`).
+- Guards: a command ID already used returns `Duplicate` and writes nothing; a stale expected revision returns `Conflict` and writes nothing; the same choice again returns `Unchanged`; an unknown event returns `NotFound`; and when the figures cannot be recomputed with the pinned rules (other rule version, capture-only trip, truncated evidence, no stored exposure) the result is `Unavailable` and history is untouched. Raw events are never modified, and raw counts stay in every figure.
+- Recomputation is a pure function in the app (`ScoreRescoring`) over the stored events, the stored exposure and the bundled rules via the existing `ScoringPipeline`, so overlap decisions are reproduced rather than stored. The History report shows the review history (change number, action, anticipation before and after), the counts, and plain messages for a conflict or an unavailable recalculation. EN and RO strings.
+- Tests: one instrumented test covering revision numbering, linking, undo restoring the figure, idempotence, stale edits, unavailability, raw counts and cascade removal; the existing JVM scoring tests still cover the pipeline. The screen is not UI-tested and the rescorer is not directly unit-tested because it lives in the app module.
+- Not done in 008.2: a migration test dedicated to 6 to 7 beyond the journal test's upgrade from version 1, a simultaneous-edit stress test, recomputation against a new algorithm version, and revised-versus-original display in the History list (009.2).
 - Local strict gate passed.

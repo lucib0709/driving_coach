@@ -1,9 +1,13 @@
 package ro.drivingcoach.data.storage
 
 import androidx.room.withTransaction
+import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.RecordedEvents
+import ro.drivingcoach.core.domain.Rescorer
+import ro.drivingcoach.core.domain.ScoreFigures
+import ro.drivingcoach.core.domain.ScoreRevision
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
@@ -71,41 +75,87 @@ class RoomTripHistory(
             )
         }
 
-    override suspend fun details(id: String): RecordedEvents? =
-        database.withTransaction {
-            val trip = dao.trip(id)?.takeIf { it.outcome != null && !it.quarantined } ?: return@withTransaction null
-            val rows = dao.reportEvents(id, 501)
-            RecordedEvents(
-                rows.take(500).map { row -> ChunkCodec.decodeEvent(row).copy(id = row.key()) },
-                rows.size > 500,
-                trip.eligibleDistanceMeters,
-                trip.eligibleMovingNanos,
-                trip.rules,
-                trip.algorithm,
-                trip.segment,
-                dao
-                    .feedback(id)
-                    .mapNotNull { item ->
-                        item.kind?.let(EventFeedback::valueOf)?.let { item.eventKey to it }
-                    }.toMap(),
-            )
-        }
+    override suspend fun details(id: String): RecordedEvents? = database.withTransaction { load(id) }
 
-    override suspend fun recordFeedback(
+    // Must run inside a transaction so the evidence, the feedback and the revision number come from one moment.
+    private suspend fun load(id: String): RecordedEvents? {
+        val trip = dao.trip(id)?.takeIf { it.outcome != null && !it.quarantined } ?: return null
+        val rows = dao.reportEvents(id, 501)
+        return RecordedEvents(
+            rows.take(500).map { row -> ChunkCodec.decodeEvent(row).copy(id = row.key()) },
+            rows.size > 500,
+            trip.eligibleDistanceMeters,
+            trip.eligibleMovingNanos,
+            trip.rules,
+            trip.algorithm,
+            trip.segment,
+            dao
+                .feedback(id)
+                .mapNotNull { item ->
+                    item.kind?.let(EventFeedback::valueOf)?.let { item.eventKey to it }
+                }.toMap(),
+            dao.latestRevision(id),
+        )
+    }
+
+    override suspend fun annotate(
         id: String,
         eventKey: String,
         choice: EventFeedback?,
-    ) {
-        database.withTransaction {
-            val current = dao.feedback(id).singleOrNull { it.eventKey == eventKey }?.kind
-            require(dao.reportEvents(id, 500).any { it.key() == eventKey })
-            if (current != choice?.name) {
-                dao.insert(
-                    EventFeedbackEntity(tripId = id, eventKey = eventKey, kind = choice?.name, utcMillis = System.currentTimeMillis()),
-                )
-            }
+        expectedRevision: Int,
+        commandId: String,
+        rescore: Rescorer,
+    ): AnnotationResult {
+        require(commandId.isNotBlank() && commandId.length <= 64)
+        return database.withTransaction {
+            dao.revisionByCommand(id, commandId)?.let { return@withTransaction AnnotationResult.Duplicate(it.revision) }
+            val evidence = load(id) ?: return@withTransaction AnnotationResult.NotFound
+            if (evidence.rows.none { it.id == eventKey }) return@withTransaction AnnotationResult.NotFound
+            if (evidence.revision != expectedRevision) return@withTransaction AnnotationResult.Conflict(evidence.revision)
+            if (evidence.feedback[eventKey] == choice) return@withTransaction AnnotationResult.Unchanged(evidence.revision)
+            val after = evidence.feedback.toMutableMap().also { if (choice == null) it.remove(eventKey) else it[eventKey] = choice }
+            val beforeFigures = rescore.figures(evidence, evidence.feedback) ?: return@withTransaction AnnotationResult.Unavailable
+            val afterFigures = rescore.figures(evidence, after) ?: return@withTransaction AnnotationResult.Unavailable
+            val now = System.currentTimeMillis()
+            dao.insert(EventFeedbackEntity(tripId = id, eventKey = eventKey, kind = choice?.name, utcMillis = now))
+            val next = evidence.revision + 1
+            dao.insert(
+                ScoreRevisionEntity(
+                    id,
+                    next,
+                    evidence.revision.takeIf { it > 0 },
+                    commandId,
+                    eventKey,
+                    choice?.name,
+                    now,
+                    evidence.rules,
+                    beforeFigures.columns(),
+                    afterFigures.columns(),
+                ),
+            )
+            AnnotationResult.Applied(next)
         }
     }
+
+    override suspend fun revisions(id: String): List<ScoreRevision> =
+        dao.revisions(id).map {
+            ScoreRevision(
+                it.tripId,
+                it.revision,
+                it.supersedes,
+                it.commandId,
+                it.eventKey,
+                it.choice?.let(EventFeedback::valueOf),
+                it.utcMillis,
+                it.rules,
+                it.before.figures(),
+                it.after.figures(),
+            )
+        }
+
+    private fun ScoreFigures.columns() = FiguresColumns(anticipation, unassessedReason, included, excluded, suppressed, raw)
+
+    private fun FiguresColumns.figures() = ScoreFigures(anticipation, unassessedReason, included, excluded, suppressed, raw)
 
     private fun EventEntity.key(): String = "$segment.$batch.$position"
 

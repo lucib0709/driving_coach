@@ -145,4 +145,11 @@
     <string name="history_cohort_line">%1$s · rules %2$s: %3$d trips, %4$.1f km</string>
     <string name="history_cohort_rate">%1$.1f events per 100 km</string>
     <string name="history_cohort_short">Not enough distance for a rate yet: at least %1$.0f km of completed trips are needed.</string>
+    <string name="history_report_changed">This report changed while you were editing. It has been reloaded; try again.</string>
+    <string name="history_revision_unavailable">This trip\'s score cannot be recalculated with the current rules, so nothing was changed.</string>
+    <string name="history_counts">%1$d events detected, %2$d set aside by your review, %3$d overlapping.</string>
+    <string name="history_revisions_title">Review history</string>
+    <string name="history_revision_line">Change %1$d (%2$s): anticipation %3$s to %4$s</string>
+    <string name="history_score_value">%1$.1f</string>
+    <string name="history_score_none">not assessed</string>
 </resources>

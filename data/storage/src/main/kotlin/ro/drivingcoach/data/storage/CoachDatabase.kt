@@ -20,10 +20,11 @@ import androidx.room.RoomDatabase
         GapEntity::class,
         EventEntity::class,
         EventFeedbackEntity::class,
+        ScoreRevisionEntity::class,
         CapabilityEntity::class,
         CapabilitySignalEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(
             from = 1,
@@ -31,7 +32,10 @@ import androidx.room.RoomDatabase
         ), AutoMigration(
             from = 2,
             to = 3,
-        ), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        ), AutoMigration(
+            from = 3,
+            to = 4,
+        ), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
     ],
     exportSchema = true,
 )

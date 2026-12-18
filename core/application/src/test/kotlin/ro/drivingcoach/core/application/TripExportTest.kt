@@ -5,9 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.FusionSummary
 import ro.drivingcoach.core.domain.RecordedEvents
+import ro.drivingcoach.core.domain.Rescorer
+import ro.drivingcoach.core.domain.ScoreRevision
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
@@ -81,11 +84,16 @@ class TripExportTest {
 
         override suspend fun details(id: String): RecordedEvents? = null
 
-        override suspend fun recordFeedback(
+        override suspend fun annotate(
             id: String,
             eventKey: String,
             choice: EventFeedback?,
-        ) = Unit
+            expectedRevision: Int,
+            commandId: String,
+            rescore: Rescorer,
+        ) = AnnotationResult.NotFound
+
+        override suspend fun revisions(id: String) = emptyList<ScoreRevision>()
 
         override suspend fun delete(id: String) = false
 

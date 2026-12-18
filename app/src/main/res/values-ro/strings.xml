@@ -144,4 +144,11 @@
     <string name="history_cohort_line">%1$s · reguli %2$s: %3$d curse, %4$.1f km</string>
     <string name="history_cohort_rate">%1$.1f evenimente la 100 km</string>
     <string name="history_cohort_short">Distanță insuficientă pentru o rată: sunt necesari cel puțin %1$.0f km de curse complete.</string>
+    <string name="history_report_changed">Raportul s-a schimbat în timp ce îl editai. A fost reîncărcat; încearcă din nou.</string>
+    <string name="history_revision_unavailable">Scorul acestei curse nu poate fi recalculat cu regulile curente, deci nu s-a schimbat nimic.</string>
+    <string name="history_counts">%1$d evenimente detectate, %2$d puse deoparte de revizuirea ta, %3$d suprapuse.</string>
+    <string name="history_revisions_title">Istoricul revizuirii</string>
+    <string name="history_revision_line">Modificarea %1$d (%2$s): anticipare %3$s la %4$s</string>
+    <string name="history_score_value">%1$.1f</string>
+    <string name="history_score_none">neevaluat</string>
 </resources>

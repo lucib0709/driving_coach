@@ -140,6 +140,20 @@ interface TripDao {
     )
     suspend fun feedback(id: String): List<EventFeedbackEntity>
 
+    @Insert suspend fun insert(row: ScoreRevisionEntity)
+
+    @Query("SELECT COALESCE(MAX(revision), 0) FROM score_revision WHERE tripId = :id")
+    suspend fun latestRevision(id: String): Int
+
+    @Query("SELECT * FROM score_revision WHERE tripId = :id AND commandId = :commandId")
+    suspend fun revisionByCommand(
+        id: String,
+        commandId: String,
+    ): ScoreRevisionEntity?
+
+    @Query("SELECT * FROM score_revision WHERE tripId = :id ORDER BY revision")
+    suspend fun revisions(id: String): List<ScoreRevisionEntity>
+
     @Query("DELETE FROM trip WHERE tripId = :id AND outcome IS NOT NULL")
     suspend fun deleteClosed(id: String): Int
 
