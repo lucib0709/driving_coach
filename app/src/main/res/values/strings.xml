@@ -137,6 +137,11 @@
     <string name="data_erase_detail">This permanently removes every recorded trip, its events and notes, and saved trace drafts from this phone. Vehicles and drivers stay. Files you exported elsewhere are not affected, and the phone\'s storage is not securely wiped.</string>
     <string name="data_erased">Trip data erased.</string>
     <string name="data_erase_recording">Stop the current trip before erasing.</string>
+    <string name="data_vehicle_scope">Or erase one vehicle: its trips, its garage entry and the private check this phone keeps to recognise it.</string>
+    <string name="data_erase_vehicle">Erase %1$s and its trips</string>
+    <string name="data_erase_vehicle_title">Erase %1$s?</string>
+    <string name="data_erase_vehicle_detail">This permanently removes this vehicle, every closed trip recorded for it and the private check this phone keeps to recognise it. Other vehicles, drivers and adapters stay. If it was selected, the selection is cleared. Files you exported elsewhere are not affected, and the phone\'s storage is not securely wiped.</string>
+    <string name="data_vehicle_erased">Vehicle and its trips erased.</string>
     <string name="data_erase_failed">Erasing failed. Check History and try again.</string>
     <string name="history_filter">Showing: %1$s</string>
     <string name="history_filter_all">all vehicles</string>

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
+import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.PollObserver
 import ro.drivingcoach.core.domain.SetupFrame
 import ro.drivingcoach.core.domain.SetupSource
@@ -80,6 +81,11 @@ class ConnectionSources(
             verify = { id, bytes -> IdentityVault(context).compare(id, bytes, enroll = false) },
             observer = { observer },
         )
+
+    // Local vehicle fingerprints. Forget one vehicle's, or keep only those of vehicles that still exist.
+    fun forgetIdentity(vehicle: InstanceId) = IdentityVault(context).forget(vehicle)
+
+    fun retainIdentities(vehicles: Set<InstanceId>) = IdentityVault(context).retainOnly(vehicles)
 
     suspend fun record(
         target: SetupTarget,

@@ -136,4 +136,7 @@ interface TripHistory {
 
     // Removes every closed trip with its chunks, events, feedback and fusion figures. A trip still recording is left alone.
     suspend fun deleteAll(): Int
+
+    // Removes every closed trip recorded for one vehicle, with the same evidence as deleteAll. Other vehicles' trips stay.
+    suspend fun deleteForVehicle(vehicleId: String): Int
 }

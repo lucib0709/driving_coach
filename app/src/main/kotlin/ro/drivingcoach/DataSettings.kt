@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import ro.drivingcoach.core.application.EraseOutcome
 import ro.drivingcoach.core.application.TripExport
 import ro.drivingcoach.core.designsystem.Panel
+import ro.drivingcoach.core.domain.GarageVehicleView
 import java.io.IOException
 
 private enum class Kind(
@@ -43,6 +44,8 @@ private enum class Kind(
 internal fun DataSettings(
     graph: AppGraph,
     enabled: Boolean,
+    vehicles: List<GarageVehicleView> = emptyList(),
+    onVehiclesChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -52,6 +55,19 @@ internal fun DataSettings(
     var pending by remember { mutableStateOf(Kind.JSON) }
     var confirmErase by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var confirmVehicle by remember { mutableStateOf<GarageVehicleView?>(null) }
+    LaunchedEffect(graph, enabled) {
+        // Finishes the removal of a vehicle's local fingerprint if an earlier run stopped part way. Not while a trip records.
+        if (enabled) {
+            try {
+                graph.sweepIdentities()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // Best effort. The next visit tries again.
+            }
+        }
+    }
     LaunchedEffect(graph, refresh, enabled) {
         preview =
             try {
@@ -121,8 +137,47 @@ internal fun DataSettings(
                 enabled = enabled && !busy,
                 modifier = Modifier.testTag("data-erase"),
             ) { Text(stringResource(R.string.data_erase)) }
+            if (vehicles.isNotEmpty()) {
+                Text(stringResource(R.string.data_vehicle_scope))
+                vehicles.forEach { car ->
+                    OutlinedButton(
+                        onClick = { confirmVehicle = car },
+                        enabled = enabled && !busy,
+                        modifier = Modifier.testTag("data-erase-vehicle-${car.id.value}"),
+                    ) { Text(stringResource(R.string.data_erase_vehicle, car.nickname ?: car.catalogId)) }
+                }
+            }
             message?.let { Text(stringResource(it), Modifier.testTag("data-message")) }
         }
+    }
+    confirmVehicle?.let { car ->
+        AlertDialog(
+            onDismissRequest = { confirmVehicle = null },
+            title = { Text(stringResource(R.string.data_erase_vehicle_title, car.nickname ?: car.catalogId)) },
+            text = { Text(stringResource(R.string.data_erase_vehicle_detail)) },
+            confirmButton = {
+                TextButton(
+                    enabled = enabled && !busy,
+                    onClick = {
+                        confirmVehicle = null
+                        scope.launch {
+                            busy = true
+                            message =
+                                when (graph.vehicleEraser().erase(car.id)) {
+                                    EraseOutcome.DONE -> R.string.data_vehicle_erased
+                                    EraseOutcome.REFUSED_RECORDING -> R.string.data_erase_recording
+                                    EraseOutcome.FAILED -> R.string.data_erase_failed
+                                }
+                            refresh++
+                            onVehiclesChanged()
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.testTag("data-erase-vehicle-confirm"),
+                ) { Text(stringResource(R.string.data_erase)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmVehicle = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     if (confirmErase) {
         AlertDialog(

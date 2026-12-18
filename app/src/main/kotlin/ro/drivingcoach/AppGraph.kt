@@ -20,6 +20,7 @@ import ro.drivingcoach.core.application.RecordingSessionCoordinator
 import ro.drivingcoach.core.application.SessionAnalysis
 import ro.drivingcoach.core.application.SessionLauncher
 import ro.drivingcoach.core.application.TraceBuffer
+import ro.drivingcoach.core.application.VehicleEraser
 import ro.drivingcoach.core.designsystem.Appearance
 import ro.drivingcoach.core.domain.GarageSelection
 import ro.drivingcoach.core.domain.IdSource
@@ -341,6 +342,27 @@ class AppGraph(
                 },
             ),
         )
+
+    // Removes one vehicle with its closed trips and its local fingerprint. Refused while a trip is recording or starting.
+    fun vehicleEraser() =
+        VehicleEraser(
+            history,
+            { ServiceControl.status.value is RecordingStatus.Recording || ServiceControl.launch.value == LaunchState.Starting },
+            repository::removeVehicle,
+            { withContext(Dispatchers.IO) { sources.forgetIdentity(it) } },
+            System::currentTimeMillis,
+        )
+
+    // Drops fingerprints of vehicles that are no longer in the garage, which finishes a removal an earlier run did not complete.
+    suspend fun sweepIdentities() {
+        val ids =
+            repository
+                .snapshot()
+                .vehicles
+                .map { it.id }
+                .toSet()
+        withContext(Dispatchers.IO) { sources.retainIdentities(ids) }
+    }
 
     fun traceCapture() = capturing
 

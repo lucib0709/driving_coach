@@ -62,6 +62,8 @@ class RoomTripHistory(
 
     override suspend fun deleteAll(): Int = dao.deleteAllClosed()
 
+    override suspend fun deleteForVehicle(vehicleId: String): Int = dao.deleteClosedForVehicle(vehicleId)
+
     private suspend fun page(
         beforeUtc: Long,
         limit: Int,

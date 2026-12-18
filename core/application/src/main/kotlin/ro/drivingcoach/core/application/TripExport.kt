@@ -1,5 +1,6 @@
 package ro.drivingcoach.core.application
 
+import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.TripHistory
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
@@ -129,6 +130,35 @@ object TripExport {
 enum class EraseOutcome { DONE, REFUSED_RECORDING, FAILED }
 
 // Erases local trip data only while nothing is recording. Extra steps (saved drafts, caches) run after the trips are gone.
+// Removes one vehicle: its closed trips first, then the garage entry (which clears a matching selection and its capability
+// records), then the local identity fingerprint. Each step is idempotent, so running it again after an interruption finishes the job.
+// A trip that is not yet closed is never touched, and nothing runs while any trip records. Adapters and drivers belong to the
+// person, not the car, and stay.
+class VehicleEraser(
+    private val history: TripHistory,
+    private val recording: () -> Boolean,
+    private val removeVehicle: suspend (InstanceId, Long) -> Unit,
+    private val forgetIdentity: suspend (InstanceId) -> Unit,
+    private val now: () -> Long,
+) {
+    var removedTrips = 0
+        private set
+
+    suspend fun erase(vehicle: InstanceId): EraseOutcome {
+        if (recording()) return EraseOutcome.REFUSED_RECORDING
+        return try {
+            removedTrips = history.deleteForVehicle(vehicle.value)
+            removeVehicle(vehicle, now())
+            forgetIdentity(vehicle)
+            EraseOutcome.DONE
+        } catch (failure: kotlinx.coroutines.CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            EraseOutcome.FAILED
+        }
+    }
+}
+
 class DataEraser(
     private val history: TripHistory,
     private val recording: () -> Boolean,

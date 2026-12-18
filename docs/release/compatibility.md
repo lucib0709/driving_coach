@@ -40,7 +40,7 @@ Status of the current beta line. "Verified" means checked on a GitHub-hosted And
 | Area | Status |
 |---|---|
 | Export | The Settings "Your data" panel writes trip summaries as JSON or CSV through the system document picker, with no location, identifiers or raw readings. |
-| Erase | Erasing trips is refused while recording. Garage entries and local keys are not erased by it. |
+| Erase | Erasing all trips, or one vehicle with its trips, garage entry and local fingerprint, is refused while recording. Erasing all trips keeps vehicles and drivers. Adapters and drivers are not removed with a vehicle. Files exported elsewhere and flash storage are not wiped. |
 | Developer traces | Opt-in passive capture of standard readings. Only vehicle speed keeps its value. Drafts are stored privately, labeled from a fixed set, integrity checked and exported only by the user. They are unverified and change no profile. |
 | Backup | Application data is excluded from cloud backup and device transfer. |
 

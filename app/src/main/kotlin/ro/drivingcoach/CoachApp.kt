@@ -52,6 +52,7 @@ import ro.drivingcoach.core.domain.LaunchState
 import ro.drivingcoach.core.domain.Reading
 import ro.drivingcoach.core.domain.RecordingStatus
 import ro.drivingcoach.core.domain.Signal
+import ro.drivingcoach.core.domain.displayVehicles
 import ro.drivingcoach.feature.garage.GarageScreen
 import ro.drivingcoach.feature.garage.GarageStore
 import ro.drivingcoach.platform.recording.ServiceControl
@@ -198,7 +199,15 @@ fun CoachApp(graph: AppGraph) {
                             }
                         }
                         item { RetentionSettings(graph, enabled = !serviceBusy) }
-                        item { DataSettings(graph, enabled = !serviceBusy) }
+                        item {
+                            val snapshot by garage.state.collectAsState()
+                            DataSettings(
+                                graph,
+                                enabled = !serviceBusy,
+                                vehicles = snapshot.garage?.displayVehicles().orEmpty(),
+                                onVehiclesChanged = garage::reload,
+                            )
+                        }
                         item {
                             val snapshot by garage.state.collectAsState()
                             snapshot.garage?.selection?.vehicleId?.let { id ->

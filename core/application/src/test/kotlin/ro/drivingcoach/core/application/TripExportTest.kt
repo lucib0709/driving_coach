@@ -8,6 +8,7 @@ import org.junit.Test
 import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.FusionSummary
+import ro.drivingcoach.core.domain.InstanceId
 import ro.drivingcoach.core.domain.RecordedEvents
 import ro.drivingcoach.core.domain.Rescorer
 import ro.drivingcoach.core.domain.ScoreRevision
@@ -109,6 +110,13 @@ class TripExportTest {
             check(!fail)
             return rows.also { rows = 0 }
         }
+
+        val perVehicle = mutableMapOf<String, Int>()
+
+        override suspend fun deleteForVehicle(vehicleId: String): Int {
+            check(!fail)
+            return (perVehicle.remove(vehicleId) ?: 0).also { rows -= it }
+        }
     }
 
     @Test
@@ -137,4 +145,58 @@ class TripExportTest {
             assertTrue(steps.isEmpty())
             Unit
         }
+
+    @Test
+    fun vehicleErasureRunsTripsThenGarageThenFingerprintAndRefusesWhileRecording() =
+        runBlocking {
+            val history = Fake(5).apply { perVehicle[CAR] = 3 }
+            val steps = mutableListOf<String>()
+            var busy = true
+            val eraser =
+                VehicleEraser(
+                    history,
+                    { busy },
+                    { id, at -> steps += "garage:${id.value}@$at:${history.rows}" },
+                    { steps += "key:${it.value}" },
+                    { 42L },
+                )
+            assertEquals(EraseOutcome.REFUSED_RECORDING, eraser.erase(InstanceId(CAR)))
+            assertTrue(steps.isEmpty())
+            assertEquals(5, history.rows)
+            busy = false
+            assertEquals(EraseOutcome.DONE, eraser.erase(InstanceId(CAR)))
+            assertEquals(3, eraser.removedTrips)
+            // Trips go first, so a stop part way never leaves trips pointing at a vehicle that is gone.
+            assertEquals(listOf("garage:$CAR@42:2", "key:$CAR"), steps)
+            assertEquals(2, history.rows)
+            Unit
+        }
+
+    @Test
+    fun vehicleErasureCanBeRepeatedAfterAnInterruption() =
+        runBlocking {
+            val history = Fake(2).apply { perVehicle[CAR] = 2 }
+            val steps = mutableListOf<String>()
+            var failGarage = true
+            val eraser =
+                VehicleEraser(
+                    history,
+                    { false },
+                    { _, _ ->
+                        if (failGarage) error("process stopped")
+                        steps += "garage"
+                    },
+                    { steps += "key" },
+                    { 1L },
+                )
+            assertEquals(EraseOutcome.FAILED, eraser.erase(InstanceId(CAR)))
+            assertTrue(steps.isEmpty())
+            failGarage = false
+            assertEquals(EraseOutcome.DONE, eraser.erase(InstanceId(CAR)))
+            assertEquals(listOf("garage", "key"), steps)
+            assertEquals(0, history.rows)
+            Unit
+        }
 }
+
+private const val CAR = "11111111-1111-4111-8111-111111111111"

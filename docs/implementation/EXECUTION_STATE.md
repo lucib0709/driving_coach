@@ -48,7 +48,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 |
 | 009.2 | IN_PROGRESS | none | B58–B61 B71 |
-| 009.3 | IN_PROGRESS | H7 | B58 B70 |
+| 009.3 | IN_PROGRESS | H7 | B58 B70 B76 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
 | 010.3 | NOT_STARTED | H7 | — |
@@ -603,3 +603,13 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - [Checklist](../release/checklist.md) now states schema versions 1 to 7, the evidence list, a reproduce-the-build procedure and the upgrade evidence. [Compatibility](../release/compatibility.md) now covers the report and chart, score revisions, trip comparison, export and erase, developer traces and backup exclusion (manifest checked: `allowBackup=false`, extraction and backup rules present).
 - 011.1 stays IN_PROGRESS. Its dependencies 004.4, 006.3, 007.4 and 010.3 are not complete (they need H1 to H7 evidence), so this candidate is a software candidate only and no release claim is made. Not done: a clean-versus-cached build comparison written up from CI logs, and the final regression ledger once the dependencies close.
 - Local gate: tools tests, ktlint, architecture check and androidTest compile passed. The `package.sh` JSON shape was checked locally with a stub analyzer, so the first hosted run is the real test of it.
+
+## B76 · Erase one vehicle with its trips and local fingerprint (009.3 software) · 2026-12-19
+
+- Hosted result of B75: [run 50397657639](https://github.com/lucib0709/driving_coach/actions/runs/50397657639) on `e7284c8` passed every job, including the new `MigrationTest` on both emulators. `build-info.json` in the delivered ZIP carries the unsigned release hash, size, version, application ID and permissions, and `SHA256SUMS` verifies the debug APK.
+- `VehicleEraser` (application) refuses while a trip records or starts, then deletes the vehicle's closed trips (`TripHistory.deleteForVehicle`, cascading to chunks, events, feedback and score revisions), then the garage entry (which clears a matching selection as a new revision and removes its capability records), then the local fingerprint. Trips go first so an interruption never leaves trips pointing at a missing vehicle. Every step is idempotent, so running it again finishes an interrupted erase.
+- `IdentityVault` gained `forget` and `retainOnly`. The device-bound signing key is deleted when no fingerprint remains. Settings visits (when no trip records) sweep fingerprints of vehicles no longer in the garage, which completes a removal that stopped after the garage step. `ConnectionSources` exposes both.
+- Settings "Your data" lists each vehicle with an erase button and a confirmation that names what goes and what stays (other vehicles, drivers, adapters, exported files, no secure flash wipe). The garage list reloads afterwards. EN and RO strings.
+- Tests: two JVM tests for order, refusal and repeat after a failure. An instrumented `VehicleErasureTest` checks that only the chosen vehicle's closed trips and evidence go, an open trip and the other vehicle stay, the adapter stays, and fingerprints are forgotten per vehicle and swept. The hosted run decides whether it passes. The Compose buttons and dialog are not UI-tested.
+- Not done in 009.3: removing adapters or drivers, a trip still open for a removed vehicle (recovery closes it at next launch and it then shows in History without a vehicle entry), a restart-in-the-middle test on a real database, and an H7 visual check.
+- Local strict gate passed.

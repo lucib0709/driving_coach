@@ -136,6 +136,11 @@
     <string name="data_erase_detail">Aceasta elimină definitiv fiecare cursă înregistrată, evenimentele și notele ei, plus ciornele de urmă salvate de pe acest telefon. Vehiculele și șoferii rămân. Fișierele exportate în altă parte nu sunt afectate, iar memoria telefonului nu este suprascrisă securizat.</string>
     <string name="data_erased">Datele curselor au fost șterse.</string>
     <string name="data_erase_recording">Oprește cursa curentă înainte de ștergere.</string>
+    <string name="data_vehicle_scope">Sau șterge un singur vehicul: cursele lui, intrarea din garaj și verificarea privată pe care telefonul o păstrează pentru a-l recunoaște.</string>
+    <string name="data_erase_vehicle">Șterge %1$s și cursele lui</string>
+    <string name="data_erase_vehicle_title">Ștergi %1$s?</string>
+    <string name="data_erase_vehicle_detail">Aceasta elimină definitiv vehiculul, toate cursele încheiate înregistrate pentru el și verificarea privată pe care telefonul o păstrează pentru a-l recunoaște. Celelalte vehicule, șoferii și adaptoarele rămân. Dacă era selectat, selecția este anulată. Fișierele exportate în altă parte nu sunt afectate, iar spațiul de stocare al telefonului nu este șters securizat.</string>
+    <string name="data_vehicle_erased">Vehiculul și cursele lui au fost șterse.</string>
     <string name="data_erase_failed">Ștergerea a eșuat. Verifică Istoricul și încearcă din nou.</string>
     <string name="history_filter">Se afișează: %1$s</string>
     <string name="history_filter_all">toate vehiculele</string>
