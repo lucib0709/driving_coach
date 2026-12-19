@@ -1,0 +1,208 @@
+package ro.drivingcoach
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
+import ro.drivingcoach.core.domain.DrivingEvent
+import ro.drivingcoach.core.domain.EventType
+import ro.drivingcoach.core.domain.MissingReason
+import ro.drivingcoach.core.domain.Observation
+import ro.drivingcoach.core.domain.Origin
+import ro.drivingcoach.core.domain.Reading
+import ro.drivingcoach.core.domain.SessionClock
+import ro.drivingcoach.core.domain.Signal
+import ro.drivingcoach.core.domain.Telemetry
+import ro.drivingcoach.core.domain.Tick
+import ro.drivingcoach.core.domain.TripOutcome
+import ro.drivingcoach.core.domain.TripRevisions
+import ro.drivingcoach.data.storage.AdapterEntity
+import ro.drivingcoach.data.storage.CheckpointWriter
+import ro.drivingcoach.data.storage.CoachDatabase
+import ro.drivingcoach.data.storage.SelectionEntity
+import ro.drivingcoach.data.storage.StoragePolicy
+import ro.drivingcoach.data.storage.VehicleEntity
+import java.time.Instant
+
+// Synthetic data only. Two vehicles and two closed trips are written before the app starts, then History is driven through its
+// real navigation: report dialog, speed chart, event review, vehicle filter and delete.
+class HistoryUiTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val compose = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val chain: RuleChain =
+        RuleChain
+            .outerRule(
+                TestRule { base, _ ->
+                    object : Statement() {
+                        override fun evaluate() {
+                            seed()
+                            base.evaluate()
+                        }
+                    }
+                },
+            ).around(compose)
+
+    private fun text(id: Int) = context.getString(id)
+
+    private fun seed() {
+        context.deleteDatabase("coach.db")
+        val db = CoachDatabase.open(context)
+        try {
+            runBlocking {
+                val clock =
+                    object : SessionClock {
+                        var nanos = 0L
+                        val base = System.currentTimeMillis() - 600_000
+
+                        override fun elapsed() = Tick(nanos)
+
+                        override fun utc(): Instant = Instant.ofEpochMilli(base + nanos / 1_000_000)
+                    }
+                val policy =
+                    StoragePolicy.parse(
+                        context.assets
+                            .open("config/storage-v1.json")
+                            .bufferedReader()
+                            .use { it.readText() },
+                    )
+                val writer =
+                    CheckpointWriter(db, policy, clock, TripRevisions("rules", "snapshot", "cal", "decoder", "algo")) { Long.MAX_VALUE }
+                val garage = db.garage()
+                garage.upsertVehicle(VehicleEntity(ONE, "generic-obd2", 7, "a".repeat(64), null, null, null, null, "Synthetic one"))
+                garage.upsertVehicle(VehicleEntity(TWO, "generic-obd2", 7, "a".repeat(64), null, null, null, null, "Synthetic two"))
+                garage.upsertAdapter(AdapterEntity(ADAPTER, "00:11:22:33:44:55", null))
+                var revision = 0L
+
+                suspend fun trip(
+                    id: String,
+                    vehicle: String,
+                    readings: List<Reading>,
+                    events: List<DrivingEvent>,
+                ) {
+                    garage.writeSelection(SelectionEntity(1, ++revision, vehicle, null, ADAPTER))
+                    writer.open(id, vehicle, ADAPTER)
+                    readings.forEachIndexed { index, reading ->
+                        clock.nanos += 100_000_000
+                        val sent = clock.elapsed()
+                        val observation =
+                            Observation(
+                                "replay",
+                                Telemetry.Sample(clock.elapsed(), Signal.SPEED, Origin.SYNTHETIC, reading),
+                                sent,
+                                "ecu1",
+                                "valid",
+                            )
+                        writer.append(id, observation, if (index == 0) events else emptyList())
+                    }
+                    writer.checkpoint(id, clock.elapsed())
+                    writer.finish(id, TripOutcome.COMPLETED)
+                    clock.nanos += 5_000_000_000
+                }
+                trip(
+                    "trip-one",
+                    ONE,
+                    List(8) { Reading.Measured(20.0 + it) },
+                    listOf(DrivingEvent("synthetic", EventType.E01, 0, 1, -3.0, 35.0, 25.0, false, 1)),
+                )
+                trip("trip-two", TWO, listOf(Reading.Missing(MissingReason.TIMEOUT)), emptyList())
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun openHistory() {
+        compose.onNodeWithTag("start").performScrollTo().performClick()
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("HISTORY").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("HISTORY").performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("report-trip-one")) }
+    }
+
+    private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    private fun reveal(tag: String) {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).performScrollTo()
+    }
+
+    @Test
+    fun reportShowsTheExperimentalLineTheSpeedChartAndNoRevisionWhenRescoringIsUnavailable() {
+        openHistory()
+        reveal("report-trip-one")
+        compose.onNodeWithTag("report-trip-one").performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("report-experimental")) }
+        compose.waitUntil(30_000) { exists(hasTestTag("speed-chart")) }
+        compose.onNodeWithTag("chart-caption").assertExists()
+        compose.onNodeWithTag("chart-unavailable").assertDoesNotExist()
+        // Without stored exposure the figure cannot be recalculated, so a review changes nothing and says so.
+        compose.onNodeWithTag("false-0").performScrollTo().performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("report-message")) }
+        compose.onNode(hasTestTag("report-message")).assertTextEquals(text(R.string.history_revision_unavailable))
+        compose.onNodeWithTag("revision-1").assertDoesNotExist()
+        compose.onNodeWithTag("false-0").assertExists()
+        compose.onNodeWithTag("report-close").performClick()
+        compose.onNodeWithTag("report-experimental").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTripWithoutUsableReadingsExplainsWhyThereIsNoChart() {
+        openHistory()
+        reveal("report-trip-two")
+        compose.onNodeWithTag("report-trip-two").performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("report-experimental")) }
+        compose.waitUntil(30_000) { exists(hasTestTag("chart-unavailable")) }
+        compose.onNodeWithTag("speed-chart").assertDoesNotExist()
+        compose.onNode(hasText(text(R.string.chart_title))).assertExists()
+    }
+
+    @Test
+    fun theVehicleFilterNarrowsTheListAndCyclesBackToAll() {
+        openHistory()
+        reveal("history-filter")
+        compose.onNodeWithTag("history-filter").assertTextContains(text(R.string.history_filter_all), substring = true)
+        compose.onAllNodesWithTag("report-trip-one").assertCountEquals(1)
+        // The newest trip belongs to the second vehicle, so the first selection shows only that vehicle.
+        compose.onNodeWithTag("history-filter").performClick()
+        compose.onNodeWithTag("history-filter").assertTextContains("Synthetic two", substring = true)
+        compose.onAllNodesWithTag("report-trip-one").assertCountEquals(0)
+        compose.onAllNodesWithTag("report-trip-two").assertCountEquals(1)
+        compose.onNodeWithTag("history-filter").performClick()
+        compose.onNodeWithTag("history-filter").assertTextContains("Synthetic one", substring = true)
+        compose.onAllNodesWithTag("report-trip-two").assertCountEquals(0)
+        compose.onNodeWithTag("history-filter").performClick()
+        compose.onNodeWithTag("history-filter").assertTextContains(text(R.string.history_filter_all), substring = true)
+    }
+
+    @Test
+    fun deleteAsksFirstAndRemovesOnlyTheChosenTrip() {
+        openHistory()
+        reveal("delete-trip-one")
+        compose.onNodeWithTag("delete-trip-one").performClick()
+        compose.onNode(hasText(text(R.string.history_delete_confirm))).assertExists()
+        compose.onNodeWithTag("delete-confirm").performClick()
+        compose.waitUntil(30_000) { !exists(hasTestTag("report-trip-one")) }
+        compose.onAllNodesWithTag("report-trip-two").assertCountEquals(1)
+    }
+}
+
+private const val ONE = "11111111-1111-4111-8111-11111111111a"
+private const val TWO = "11111111-1111-4111-8111-11111111111b"
+private const val ADAPTER = "adapter-one-1"

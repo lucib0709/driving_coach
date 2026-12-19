@@ -233,7 +233,9 @@ internal fun HistoryScreen(
                         val coverage = if (span == 0L) 0.0 else it.observedNanos * 100.0 / span
                         Text(stringResource(R.string.history_fusion, it.distanceMeters / 1000.0, coverage))
                     }
-                    OutlinedButton(onClick = { details = row }) { Text(stringResource(R.string.history_report)) }
+                    OutlinedButton(onClick = { details = row }, modifier = Modifier.testTag("report-${row.id}")) {
+                        Text(stringResource(R.string.history_report))
+                    }
                     if (row.rawExpired || row.quarantined) Text(stringResource(R.string.history_limited))
                     OutlinedButton(
                         onClick = {
@@ -247,7 +249,9 @@ internal fun HistoryScreen(
                             )
                         },
                     ) { Text(stringResource(R.string.history_export)) }
-                    OutlinedButton(onClick = { delete = row }) { Text(stringResource(R.string.history_delete)) }
+                    OutlinedButton(onClick = { delete = row }, modifier = Modifier.testTag("delete-${row.id}")) {
+                        Text(stringResource(R.string.history_delete))
+                    }
                 }
             }
             if (summaries.size == budget && budget < 100) {
@@ -295,7 +299,11 @@ internal fun HistoryScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { details = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = {
+                TextButton(onClick = { details = null }, modifier = Modifier.testTag("report-close")) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
         )
     }
     delete?.let { row ->
@@ -314,7 +322,7 @@ internal fun HistoryScreen(
                             error = true
                         }
                     }
-                }) { Text(stringResource(R.string.history_delete)) }
+                }, modifier = Modifier.testTag("delete-confirm")) { Text(stringResource(R.string.history_delete)) }
             },
             dismissButton = { TextButton(onClick = { delete = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
@@ -354,7 +362,7 @@ private fun ReportEvidence(
     val figures = if (evidence == null) null else ScoreRescoring.figures(rules, summary, evidence, evidence.feedback)
     val exposure = if (evidence == null) null else ScoreRescoring.exposure(summary, evidence)
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        failed?.let { Text(stringResource(it)) }
+        failed?.let { Text(stringResource(it), Modifier.testTag("report-message")) }
         if (evidence != null && rules != null) {
             val facts = BuildTripReport.build(summary, evidence, figures, ScoreRescoring.limits(rules))
             Text(stringResource(R.string.report_experimental), Modifier.testTag("report-experimental"))
@@ -409,10 +417,18 @@ private fun ReportEvidence(
                 Text(stringResource(if (choice == EventFeedback.NECESSARY) R.string.feedback_necessary else R.string.feedback_false))
                 TextButton(enabled = editable, onClick = { onFeedback(event.id, null) }) { Text(stringResource(R.string.feedback_undo)) }
             } else {
-                TextButton(enabled = editable, onClick = { onFeedback(event.id, EventFeedback.NECESSARY) }) {
+                TextButton(
+                    enabled = editable,
+                    onClick = { onFeedback(event.id, EventFeedback.NECESSARY) },
+                    modifier = Modifier.testTag("necessary-$index"),
+                ) {
                     Text(stringResource(R.string.feedback_necessary))
                 }
-                TextButton(enabled = editable, onClick = { onFeedback(event.id, EventFeedback.FALSE_POSITIVE) }) {
+                TextButton(
+                    enabled = editable,
+                    onClick = { onFeedback(event.id, EventFeedback.FALSE_POSITIVE) },
+                    modifier = Modifier.testTag("false-$index"),
+                ) {
                     Text(stringResource(R.string.feedback_false))
                 }
             }
