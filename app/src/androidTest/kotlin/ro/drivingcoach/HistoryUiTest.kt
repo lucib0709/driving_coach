@@ -133,7 +133,8 @@ class HistoryUiTest {
         compose.onNodeWithTag("start").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("HISTORY").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("HISTORY").performClick()
-        compose.waitUntil(30_000) { exists(hasTestTag("report-trip-one")) }
+        // The filter button is the first item after the title and only exists once both vehicles have trips in the list.
+        compose.waitUntil(30_000) { exists(hasTestTag("history-filter")) }
     }
 
     private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
@@ -141,6 +142,11 @@ class HistoryUiTest {
     private fun reveal(tag: String) {
         compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag))
         compose.onNodeWithTag(tag).performScrollTo()
+    }
+
+    private fun cycleFilter() {
+        reveal("history-filter")
+        compose.onNodeWithTag("history-filter").performClick()
     }
 
     @Test
@@ -178,16 +184,21 @@ class HistoryUiTest {
         openHistory()
         reveal("history-filter")
         compose.onNodeWithTag("history-filter").assertTextContains(text(R.string.history_filter_all), substring = true)
-        compose.onAllNodesWithTag("report-trip-one").assertCountEquals(1)
+        reveal("report-trip-one")
+        reveal("report-trip-two")
+        reveal("history-filter")
         // The newest trip belongs to the second vehicle, so the first selection shows only that vehicle.
-        compose.onNodeWithTag("history-filter").performClick()
+        cycleFilter()
+        reveal("history-filter")
         compose.onNodeWithTag("history-filter").assertTextContains("Synthetic two", substring = true)
         compose.onAllNodesWithTag("report-trip-one").assertCountEquals(0)
-        compose.onAllNodesWithTag("report-trip-two").assertCountEquals(1)
-        compose.onNodeWithTag("history-filter").performClick()
+        reveal("report-trip-two")
+        cycleFilter()
+        reveal("history-filter")
         compose.onNodeWithTag("history-filter").assertTextContains("Synthetic one", substring = true)
         compose.onAllNodesWithTag("report-trip-two").assertCountEquals(0)
-        compose.onNodeWithTag("history-filter").performClick()
+        cycleFilter()
+        reveal("history-filter")
         compose.onNodeWithTag("history-filter").assertTextContains(text(R.string.history_filter_all), substring = true)
     }
 
@@ -198,8 +209,10 @@ class HistoryUiTest {
         compose.onNodeWithTag("delete-trip-one").performClick()
         compose.onNode(hasText(text(R.string.history_delete_confirm))).assertExists()
         compose.onNodeWithTag("delete-confirm").performClick()
-        compose.waitUntil(30_000) { !exists(hasTestTag("report-trip-one")) }
-        compose.onAllNodesWithTag("report-trip-two").assertCountEquals(1)
+        // One vehicle is left, so the filter button goes away. The other trip is still listed.
+        compose.waitUntil(30_000) { !exists(hasTestTag("history-filter")) }
+        reveal("report-trip-two")
+        compose.onAllNodesWithTag("report-trip-one").assertCountEquals(0)
     }
 }
 
