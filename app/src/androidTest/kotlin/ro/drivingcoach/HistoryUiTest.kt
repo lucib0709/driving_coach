@@ -85,7 +85,13 @@ class HistoryUiTest {
                             .use { it.readText() },
                     )
                 val writer =
-                    CheckpointWriter(db, policy, clock, TripRevisions("rules", "snapshot", "cal", "decoder", "algo")) { Long.MAX_VALUE }
+                    CheckpointWriter(
+                        db,
+                        policy,
+                        clock,
+                        TripRevisions("rules", "snapshot", "cal", "decoder", "algo"),
+                        distanceMaxGapNanos = 5_000_000_000L,
+                    ) { Long.MAX_VALUE }
                 val garage = db.garage()
                 garage.upsertVehicle(VehicleEntity(ONE, "generic-obd2", 7, "a".repeat(64), null, null, null, null, "Synthetic one"))
                 garage.upsertVehicle(VehicleEntity(TWO, "generic-obd2", 7, "a".repeat(64), null, null, null, null, "Synthetic two"))
