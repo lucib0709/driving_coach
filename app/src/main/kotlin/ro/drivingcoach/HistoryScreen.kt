@@ -220,16 +220,30 @@ internal fun HistoryScreen(
                             Text(stringResource(R.string.history_cohort_note))
                             cohorts.forEach { stats ->
                                 val name = vehicles[stats.cohort.vehicleId] ?: stringResource(R.string.history_vehicle_removed)
-                                Text(
+                                // When one vehicle and rule version split into several sources, a short code tells the groups apart.
+                                val split =
+                                    cohorts.count {
+                                        it.cohort.vehicleId == stats.cohort.vehicleId && it.cohort.rules == stats.cohort.rules
+                                    } >
+                                        1
+                                val line =
                                     stringResource(
                                         R.string.history_cohort_line,
                                         name,
                                         stats.cohort.rules.take(24),
                                         stats.usedTrips,
                                         stats.distanceMeters / 1000.0,
-                                    ),
-                                    Modifier.testTag("cohort-line"),
-                                )
+                                    ) +
+                                        if (split) {
+                                            " " +
+                                                stringResource(
+                                                    R.string.history_cohort_source,
+                                                    Integer.toHexString(stats.cohort.source.hashCode()),
+                                                )
+                                        } else {
+                                            ""
+                                        }
+                                Text(line, Modifier.testTag("cohort-line"))
                                 val rate = stats.ratePer100Km
                                 Text(
                                     if (rate != null) {

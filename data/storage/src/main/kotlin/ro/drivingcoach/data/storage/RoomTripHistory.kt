@@ -33,6 +33,10 @@ data class HistoryRow(
     val fusedDistanceMeters: Double? = null,
     val fusedObservedNanos: Long? = null,
     val fusedUnknownNanos: Long? = null,
+    val decoder: String = "",
+    val algorithm: String = "",
+    val profileDigest: String = "",
+    val distanceSource: String? = null,
 )
 
 private fun fusionOf(row: HistoryRow): FusionSummary? {
@@ -81,6 +85,9 @@ class RoomTripHistory(
                 row.expired,
                 row.quarantined,
                 if (row.quarantined) null else fusionOf(row),
+                "decoder:${row.decoder}|algorithm:${row.algorithm}|profile:${row.profileDigest.take(
+                    16,
+                )}|distance:${row.distanceSource ?: "none"}",
             )
         }
 

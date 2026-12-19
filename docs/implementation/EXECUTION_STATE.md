@@ -47,7 +47,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.2 | IN_PROGRESS | none | B61 B72 B79 B81 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 B78 B83 |
-| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 B82 |
+| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 B82 B84 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 B76 B80 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
@@ -670,3 +670,13 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - The History screen now keeps the chosen period, vehicle filter, page size and the open report (by trip id) across a rotation or process restart. Before, they were plain `remember` state and a recreated activity went back to "all trips" with no report open. The report is looked up from the reloaded list, so a trip deleted meanwhile just closes it.
 - New instrumented test: choose the last-7-days period and the second vehicle, open that trip's report, recreate the activity, and check the report is still open and, after closing it, the period and vehicle are unchanged and the other vehicle's trip is not listed. This covers part of the "Compose state restoration" item in 009.1's automated list. The live Trip screen and the review edit state (`editing`, error message, delete confirmation) are still not saved.
 - Local strict gate passed. No emulator locally, so the test runs only in the hosted jobs.
+
+## B84 · Trip sources kept apart in comparisons (009.2 software) · 2026-12-19
+
+- Hosted result of B83: [run 50489907662](https://github.com/lucib0709/driving_coach/actions/runs/50489907662) on `1a8fbba` passed every job on the second attempt. The first attempt's API 36 job timed out in the new `thePeriodTheVehicleAndTheOpenReportSurviveRecreatingTheActivity` test with no further detail in the log, and the same test passed on API 26 and on the API 36 rerun with no code change. Cause not found. If it recurs it needs investigating.
+- Owner decision (this session): follow the recommendations for the four open 008.2/009.2/004.3 questions. Result per item: (1) built here; (2) recompute with a newer algorithm is deferred until a second scoring algorithm exists, so nothing was built; (3) not built, see below; (4) the History list still shows no score and the report keeps showing original and revised figures.
+- Cohorts are now keyed by vehicle, rule version and a source, where the source is the decoder, scoring algorithm, vehicle profile snapshot and distance source already stored on each trip. No schema change and no migration were needed, so older trips get a source too. Two trips of one vehicle and rule version that differ in any of these are never added together, in the cohort rates or in the weekly trend. A trip with no source only meets other such trips. When one vehicle and rule version split into several sources, History shows a short code and a one-line explanation on each group's line. EN and RO strings.
+- Demo readings are never recorded, because the demo screen only displays a live stream and stores nothing, so they cannot reach a cohort. This is by construction and is not a new check.
+- One new JVM test covers cohort rates, the trend and the unknown-source case. The History UI test is unchanged and does not exercise a split.
+- Item 3 finding: all bundled vehicle profiles assert nothing about individual signals. The catalog validator rejects any profile that does not have standard discovery on and an empty verified-OEM-signal list. A draft compared against the active profile would therefore show every observed read as "not asserted", so that screen would carry no information. It was not built. A comparison of one saved draft against another (two drives, or two adapters) would give real differences, and is waiting for the owner's choice.
+- Local strict gate passed. No emulator locally.

@@ -12,6 +12,9 @@ data class TripSummary(
     val rawExpired: Boolean,
     val quarantined: Boolean,
     val fusion: FusionSummary? = null,
+    // What produced the figures besides the rules: decoder, scoring algorithm, vehicle profile snapshot and distance source.
+    // Trips with a different source are never added together. Empty means unknown and only matches other unknown trips.
+    val source: String = "",
 )
 
 // One speed reading in km/h at a continuous time. Breaks are instants where continuity is not known: a reported gap,

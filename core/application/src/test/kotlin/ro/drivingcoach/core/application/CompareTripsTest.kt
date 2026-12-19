@@ -20,7 +20,8 @@ class CompareTripsTest {
         rules: String = "r1",
         outcome: TripOutcome = TripOutcome.COMPLETED,
         quarantined: Boolean = false,
-    ) = TripSummary(id, vehicle, start, 600_000_000_000, outcome, meters, events, rules, false, quarantined)
+        source: String = "",
+    ) = TripSummary(id, vehicle, start, 600_000_000_000, outcome, meters, events, rules, false, quarantined, null, source)
 
     @Test
     fun theRateIsTotalEventsOverTotalDistanceNotAnAverageOfTripRates() {
@@ -221,5 +222,28 @@ class CompareTripsTest {
         // All rates withheld: the scale is zero and nothing is drawn as a bar.
         assertEquals(0.0, TrendShape.layout(listOf(point(start, null)))!!.maxRate, 0.0)
         assertEquals(1, TrendShape.layout(listOf(point(start, null)))!!.weeks)
+    }
+
+    @Test
+    fun tripsFromDifferentSourcesNeverShareACohortOrATrendEvenWithTheSameVehicleAndRules() {
+        val zone = ZoneId.of("UTC")
+        val rows =
+            listOf(
+                trip("a", meters = 10_000.0, events = 1, source = "decoder:1|algorithm:1"),
+                trip("b", meters = 10_000.0, events = 1, source = "decoder:1|algorithm:1"),
+                trip("c", meters = 10_000.0, events = 9, source = "decoder:2|algorithm:1"),
+                trip("unknown", meters = 10_000.0, events = 5),
+            )
+        val stats = CompareTrips.cohorts(rows, 5.0)
+        assertEquals(3, stats.size)
+        val first = stats.single { it.cohort.source == "decoder:1|algorithm:1" }
+        assertEquals(2, first.usedTrips)
+        assertEquals(10.0, first.ratePer100Km!!, 1e-9)
+        assertEquals(90.0, stats.single { it.cohort.source == "decoder:2|algorithm:1" }.ratePer100Km!!, 1e-9)
+        // Trips with no recorded source only meet each other.
+        assertEquals(1, stats.single { it.cohort.source.isEmpty() }.usedTrips)
+        val trend = CompareTrips.trend(rows, first.cohort, zone, 5.0, 8)
+        assertEquals(2, trend.single().trips)
+        assertEquals(10.0, trend.single().ratePer100Km!!, 1e-9)
     }
 }

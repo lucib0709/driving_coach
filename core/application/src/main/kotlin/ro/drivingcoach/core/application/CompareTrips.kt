@@ -48,10 +48,12 @@ data class HistoryFilter(
     }
 }
 
-// One group of trips that may be added together: same vehicle and same rule version. Nothing else is mixed in.
+// One group of trips that may be added together: same vehicle, rule version and source. Nothing else is mixed in.
+// Demo readings are never recorded, so they cannot reach a cohort at all.
 data class Cohort(
     val vehicleId: String,
     val rules: String,
+    val source: String = "",
 )
 
 data class CohortStats(
@@ -84,7 +86,7 @@ object CompareTrips {
     ): List<CohortStats> {
         require(minimumKm.isFinite() && minimumKm >= 0)
         return rows
-            .groupBy { Cohort(it.vehicleId, it.rules) }
+            .groupBy { Cohort(it.vehicleId, it.rules, it.source) }
             .map { (cohort, members) ->
                 val used = members.filter(::isUsable)
                 val meters = used.sumOf { checkNotNull(it.distanceMeters) }
@@ -99,7 +101,11 @@ object CompareTrips {
                     if (used.isNotEmpty() && meters / 1000.0 >= minimumKm && meters > 0) events * 100_000.0 / meters else null,
                     minimumKm,
                 )
-            }.sortedWith(compareByDescending<CohortStats> { it.usedTrips }.thenBy { it.cohort.vehicleId }.thenBy { it.cohort.rules })
+            }.sortedWith(
+                compareByDescending<CohortStats> {
+                    it.usedTrips
+                }.thenBy { it.cohort.vehicleId }.thenBy { it.cohort.rules }.thenBy { it.cohort.source },
+            )
     }
 
     // Completed, unquarantined trips with a measured distance and event count are the only ones that enter any sum.
@@ -120,7 +126,7 @@ object CompareTrips {
     ): List<TrendPoint> {
         require(minimumKm.isFinite() && minimumKm >= 0 && weeks >= 1)
         return rows
-            .filter { it.vehicleId == cohort.vehicleId && it.rules == cohort.rules && isUsable(it) }
+            .filter { it.vehicleId == cohort.vehicleId && it.rules == cohort.rules && it.source == cohort.source && isUsable(it) }
             .groupBy {
                 Instant
                     .ofEpochMilli(it.startUtc)
