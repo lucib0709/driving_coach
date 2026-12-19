@@ -159,4 +159,45 @@ class CompareTripsTest {
         assertEquals(1L, without.events)
         assertEquals(1 * 100_000.0 / 14_000.0, without.ratePer100Km!!, 1e-9)
     }
+
+    @Test
+    fun weeklyTrendUsesOneCohortAndWeekTotalsNotAveragesOfTripRates() {
+        val zone = ZoneId.of("Europe/Bucharest")
+
+        fun at(
+            day: LocalDate,
+            hour: Int = 12,
+        ) = day
+            .atTime(hour, 0)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        val rows =
+            listOf(
+                // Week of 2026-03-23: 1 event over 1 km and 9 over 99 km give 10 per 100 km, not a mean of rates.
+                trip("a", start = at(LocalDate.of(2026, 3, 23)), meters = 1_000.0, events = 1),
+                trip("b", start = at(LocalDate.of(2026, 3, 29), 23), meters = 99_000.0, events = 9),
+                // Sunday night local time still belongs to the week that began on Monday the 23rd, and Monday 00:30 to the next.
+                trip("c", start = at(LocalDate.of(2026, 3, 30)) - 11 * 3_600_000L, meters = 2_000.0, events = 1),
+                trip("other-vehicle", vehicle = "B", start = at(LocalDate.of(2026, 3, 24)), meters = 50_000.0, events = 50),
+                trip("other-rules", rules = "r2", start = at(LocalDate.of(2026, 3, 24)), meters = 50_000.0, events = 50),
+                trip(
+                    "interrupted",
+                    outcome = TripOutcome.INTERRUPTED,
+                    start = at(LocalDate.of(2026, 3, 24)),
+                    meters = 50_000.0,
+                    events = 50,
+                ),
+            )
+        val trend = CompareTrips.trend(rows, Cohort("A", "r1"), zone, 5.0, 8)
+        assertEquals(listOf(LocalDate.of(2026, 3, 23), LocalDate.of(2026, 3, 30)), trend.map { it.weekStart })
+        assertEquals(10.0, trend[0].ratePer100Km!!, 1e-9)
+        assertEquals(2, trend[0].trips)
+        // 2 km is under the minimum, so the second week has totals but no rate.
+        assertEquals(1, trend[1].trips)
+        assertNull(trend[1].ratePer100Km)
+        assertEquals(2_000.0, trend[1].distanceMeters, 0.0)
+        assertEquals(listOf(LocalDate.of(2026, 3, 30)), CompareTrips.trend(rows, Cohort("A", "r1"), zone, 5.0, 1).map { it.weekStart })
+        assertTrue(CompareTrips.trend(emptyList(), Cohort("A", "r1"), zone, 5.0, 8).isEmpty())
+    }
 }

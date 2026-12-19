@@ -9,6 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ro.drivingcoach.core.application.EraseOutcome
+import ro.drivingcoach.core.application.VehicleEraser
 import ro.drivingcoach.core.domain.DrivingEvent
 import ro.drivingcoach.core.domain.EventType
 import ro.drivingcoach.core.domain.InstanceId
@@ -144,6 +146,31 @@ class VehicleErasureTest : SessionClock {
         sources.retainIdentities(emptySet())
         sources.forgetIdentity(InstanceId(CAR_A))
     }
+
+    @Test
+    fun anEraseInterruptedAfterTheTripsStepFinishesWhenRepeatedAfterARestart() =
+        runBlocking {
+            val garage = db.garage()
+            garage.upsertVehicle(VehicleEntity(CAR_A, "generic-obd2", 7, "a".repeat(64), null, null, null, null, null))
+            garage.upsertAdapter(AdapterEntity(ADAPTER, "00:11:22:33:44:55", null))
+            trip("a1", CAR_A, close = true)
+            checks.edit().putString(CAR_A, "x").commit()
+            // The process stops right after the trips are gone: the vehicle and its fingerprint are still there.
+            assertEquals(1, RoomTripHistory(db).deleteForVehicle(CAR_A))
+            db.close()
+            db = CoachDatabase.open(context, name)
+            assertEquals(listOf(CAR_A), RoomGarageRepository(db).snapshot().vehicles.map { it.id.value })
+            assertEquals("x", checks.getString(CAR_A, null))
+            val sources = ConnectionSources(context, SessionArbiter())
+            val repository = RoomGarageRepository(db)
+            val eraser = VehicleEraser(RoomTripHistory(db), { false }, repository::removeVehicle, { sources.forgetIdentity(it) }, { 9L })
+            assertEquals(EraseOutcome.DONE, eraser.erase(InstanceId(CAR_A)))
+            assertEquals(0, eraser.removedTrips)
+            assertTrue(repository.snapshot().vehicles.isEmpty())
+            assertNull(checks.getString(CAR_A, null))
+            // And once more, as a user retrying after the same interruption would.
+            assertEquals(EraseOutcome.DONE, eraser.erase(InstanceId(CAR_A)))
+        }
 }
 
 private const val CAR_A = "11111111-1111-4111-8111-11111111111a"

@@ -47,8 +47,8 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.2 | IN_PROGRESS | none | B61 B72 B79 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 B78 |
-| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 |
-| 009.3 | IN_PROGRESS | H7 | B58 B70 B76 |
+| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 |
+| 009.3 | IN_PROGRESS | H7 | B58 B70 B76 B80 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
 | 010.3 | NOT_STARTED | H7 | — |
@@ -637,5 +637,14 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - History now has a period button (all time, last 7 days, last 30 days). `HistoryFilter.lastDays` turns it into local calendar days in the phone's time zone (today and the days before it), so a 23 or 25 hour day is exact. The list, the vehicle filter and the comparable-trip panel now read every closed trip up to the history cap (5,000) and filter that, instead of filtering one page of 20 to 100. Before this change a filter could silently miss older matching trips and a cohort could count only the first page. Paging now only limits how many rows are drawn. An empty result says so.
 - Tests: three new JVM tests in `CompareTripsTest` (last-days boundaries across the March change in Bucharest, rejection of zero days, 5,000 mixed records matching a direct sum per cohort and finishing inside two seconds, and a deleted trip leaving the others exactly equal to a direct sum without it). `HistoryUiTest` gains a period-cycling test. `JournalTest` gains a race test: sixteen concurrent reviews of one event that all claim revision 0 must produce one applied revision and no other change, and retrying every command afterwards changes nothing.
 - Not done in 009.2: a trend screen over time, revised-versus-original scores in the list, mixed-source and demo cohorts (nothing separate is stored yet), and a custom date picker. Not done in 008.2: recompute with a newer algorithm and a hosted-device check of the race on slower storage.
+- Local strict gate passed.
+
+## B80 · Weekly trend and an interrupted-erase restart test (009.2 and 009.3 software) · 2026-12-19
+
+- Hosted result of B79: [run 50460463970](https://github.com/lucib0709/driving_coach/actions/runs/50460463970) on `82396d0` passed every job on the first attempt.
+- `CompareTrips.trend` groups one cohort's usable trips into local calendar weeks (Monday first, in the phone's time zone) and gives each week's trips, distance, events and a rate that is that week's total events over its total distance, withheld below the minimum distance. It never mixes vehicles, rule versions, interrupted, quarantined or unmeasured trips. History shows the last eight weeks for the first comparable group when it has more than one week, as text lines with a title that names which group it follows. EN and RO strings.
+- One new JVM test covers the week totals, the Sunday-night and Monday boundary in Bucharest, exclusion of other vehicles, rules and interrupted trips, the withheld rate, the newest-N limit and empty input. The trend lines are not UI-tested, because the seeded UI trips all fall in one week.
+- New instrumented test: a vehicle erase that stops right after the trips step (database closed, as if the process died) leaves the vehicle and its fingerprint, and repeating the erase after reopening the database removes both and can be repeated again. This closes the restart-during-delete gap noted in B76 for the per-vehicle erase. Erasing all trips is a single database statement and has no such split.
+- Not done: revised-versus-original scores in the History list, a chart for the trend, mixed-source and demo cohorts, recompute with a newer algorithm, and the profile-draft replay comparison screen (004.3, developer only, its "show differences" rule has no defined baseline yet).
 - Local strict gate passed.
 

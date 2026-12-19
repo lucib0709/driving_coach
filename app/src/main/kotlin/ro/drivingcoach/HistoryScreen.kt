@@ -232,6 +232,34 @@ internal fun HistoryScreen(
                                     },
                                 )
                             }
+                            // The weekly trend follows the first cohort only, so trips of different vehicles or rules are never mixed.
+                            val lead = cohorts.first()
+                            val trend = CompareTrips.trend(visible, lead.cohort, zone, lead.minimumKm, TREND_WEEKS)
+                            if (trend.size > 1) {
+                                Text(stringResource(R.string.history_trend_title), style = MaterialTheme.typography.titleSmall)
+                                trend.forEach { point ->
+                                    val weekRate = point.ratePer100Km
+                                    Text(
+                                        if (weekRate != null) {
+                                            stringResource(
+                                                R.string.history_trend_rate,
+                                                point.weekStart.toString(),
+                                                point.trips,
+                                                point.distanceMeters / 1000.0,
+                                                weekRate,
+                                            )
+                                        } else {
+                                            stringResource(
+                                                R.string.history_trend_short,
+                                                point.weekStart.toString(),
+                                                point.trips,
+                                                point.distanceMeters / 1000.0,
+                                            )
+                                        },
+                                        Modifier.testTag("trend-line"),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -544,3 +572,4 @@ private fun SpeedChart(
 }
 
 private const val MAX_COLUMNS = 240
+private const val TREND_WEEKS = 8

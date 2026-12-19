@@ -2,8 +2,11 @@ package ro.drivingcoach.core.application
 
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
+import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
 // Rows are kept when every set field matches. Dates are half-open UTC ranges: from is inclusive, until is exclusive.
 data class HistoryFilter(
@@ -82,13 +85,7 @@ object CompareTrips {
         return rows
             .groupBy { Cohort(it.vehicleId, it.rules) }
             .map { (cohort, members) ->
-                val used =
-                    members.filter {
-                        it.outcome == TripOutcome.COMPLETED &&
-                            !it.quarantined &&
-                            it.distanceMeters?.let { d -> d.isFinite() && d >= 0 } == true &&
-                            it.eventCount != null
-                    }
+                val used = members.filter(::isUsable)
                 val meters = used.sumOf { checkNotNull(it.distanceMeters) }
                 val events = used.sumOf { checkNotNull(it.eventCount) }
                 CohortStats(
@@ -103,4 +100,57 @@ object CompareTrips {
                 )
             }.sortedWith(compareByDescending<CohortStats> { it.usedTrips }.thenBy { it.cohort.vehicleId }.thenBy { it.cohort.rules })
     }
+
+    // Completed, unquarantined trips with a measured distance and event count are the only ones that enter any sum.
+    private fun isUsable(trip: TripSummary): Boolean =
+        trip.outcome == TripOutcome.COMPLETED &&
+            !trip.quarantined &&
+            trip.distanceMeters?.let { it.isFinite() && it >= 0 } == true &&
+            trip.eventCount != null
+
+    // Calendar weeks (Monday first, in the given zone) for one cohort only, oldest first, newest `weeks` that have trips.
+    // Each week's rate is that week's total events over its total distance and is withheld below the minimum distance.
+    fun trend(
+        rows: List<TripSummary>,
+        cohort: Cohort,
+        zone: ZoneId,
+        minimumKm: Double,
+        weeks: Int,
+    ): List<TrendPoint> {
+        require(minimumKm.isFinite() && minimumKm >= 0 && weeks >= 1)
+        return rows
+            .filter { it.vehicleId == cohort.vehicleId && it.rules == cohort.rules && isUsable(it) }
+            .groupBy {
+                Instant
+                    .ofEpochMilli(it.startUtc)
+                    .atZone(zone)
+                    .toLocalDate()
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            }.map { (week, members) ->
+                val meters = members.sumOf { checkNotNull(it.distanceMeters) }
+                val events = members.sumOf { checkNotNull(it.eventCount) }
+                TrendPoint(
+                    week,
+                    members.size,
+                    meters,
+                    events,
+                    if (meters / 1000.0 >= minimumKm &&
+                        meters > 0
+                    ) {
+                        events * 100_000.0 / meters
+                    } else {
+                        null
+                    },
+                )
+            }.sortedBy { it.weekStart }
+            .takeLast(weeks)
+    }
 }
+
+data class TrendPoint(
+    val weekStart: LocalDate,
+    val trips: Int,
+    val distanceMeters: Double,
+    val events: Long,
+    val ratePer100Km: Double?,
+)

@@ -152,6 +152,9 @@
     <string name="history_cohort_title">Curse comparabile</string>
     <string name="history_cohort_note">Se adună doar cursele complete cu același vehicul și aceeași versiune a regulilor. Ratele sunt experimentale și numără fiecare eveniment detectat.</string>
     <string name="history_cohort_line">%1$s · reguli %2$s: %3$d curse, %4$.1f km</string>
+    <string name="history_trend_title">Evoluție săptămânală pentru primul grup de mai sus</string>
+    <string name="history_trend_rate">Săptămâna din %1$s: %2$d curse, %3$.1f km, %4$.1f evenimente la 100 km</string>
+    <string name="history_trend_short">Săptămâna din %1$s: %2$d curse, %3$.1f km, distanță prea mică pentru o rată</string>
     <string name="history_cohort_rate">%1$.1f evenimente la 100 km</string>
     <string name="history_cohort_short">Distanță insuficientă pentru o rată: sunt necesari cel puțin %1$.0f km de curse complete.</string>
     <string name="history_report_changed">Raportul s-a schimbat în timp ce îl editai. A fost reîncărcat; încearcă din nou.</string>
