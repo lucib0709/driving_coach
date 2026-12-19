@@ -39,9 +39,12 @@ import ro.drivingcoach.core.application.CompareTrips
 import ro.drivingcoach.core.application.EvidenceSeries
 import ro.drivingcoach.core.application.HistoryFilter
 import ro.drivingcoach.core.application.SelectTips
+import ro.drivingcoach.core.application.TrendShape
 import ro.drivingcoach.core.designsystem.ChartBar
 import ro.drivingcoach.core.designsystem.EvidenceChart
 import ro.drivingcoach.core.designsystem.Panel
+import ro.drivingcoach.core.designsystem.TrendChart
+import ro.drivingcoach.core.designsystem.TrendColumn
 import ro.drivingcoach.core.domain.AnnotationResult
 import ro.drivingcoach.core.domain.EventFeedback
 import ro.drivingcoach.core.domain.EventType
@@ -237,6 +240,23 @@ internal fun HistoryScreen(
                             val trend = CompareTrips.trend(visible, lead.cohort, zone, lead.minimumKm, TREND_WEEKS)
                             if (trend.size > 1) {
                                 Text(stringResource(R.string.history_trend_title), style = MaterialTheme.typography.titleSmall)
+                                TrendShape.layout(trend)?.let { layout ->
+                                    val top = maxOf(layout.maxRate, 1.0)
+                                    val withheld = layout.slots.count { it.rate == null }
+                                    TrendChart(
+                                        layout.weeks,
+                                        layout.slots.map { TrendColumn(it.week, it.rate?.let { rate -> (rate / top).toFloat() }) },
+                                        stringResource(
+                                            R.string.history_trend_chart,
+                                            layout.slots.size,
+                                            layout.weeks,
+                                            layout.maxRate,
+                                            withheld,
+                                        ),
+                                        Modifier.testTag("trend-chart"),
+                                    )
+                                    Text(stringResource(R.string.history_trend_axis, top), Modifier.testTag("trend-caption"))
+                                }
                                 trend.forEach { point ->
                                     val weekRate = point.ratePer100Km
                                     Text(

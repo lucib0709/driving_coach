@@ -155,6 +155,8 @@
     <string name="history_trend_title">Evoluție săptămânală pentru primul grup de mai sus</string>
     <string name="history_trend_rate">Săptămâna din %1$s: %2$d curse, %3$.1f km, %4$.1f evenimente la 100 km</string>
     <string name="history_trend_short">Săptămâna din %1$s: %2$d curse, %3$.1f km, distanță prea mică pentru o rată</string>
+    <string name="history_trend_chart">Evenimente la 100 km pe săptămâni: %1$d din %2$d săptămâni au curse, rata cea mai mare este %3$.1f și %4$d dintre ele au prea puțină distanță pentru o rată.</string>
+    <string name="history_trend_axis">Scară: 0 până la %1$.1f evenimente la 100 km. Cercurile goale înseamnă distanță prea mică pentru o rată. Săptămânile goale nu au avut curse comparabile.</string>
     <string name="history_cohort_rate">%1$.1f evenimente la 100 km</string>
     <string name="history_cohort_short">Distanță insuficientă pentru o rată: sunt necesari cel puțin %1$.0f km de curse complete.</string>
     <string name="history_report_changed">Raportul s-a schimbat în timp ce îl editai. A fost reîncărcat; încearcă din nou.</string>

@@ -156,6 +156,8 @@
     <string name="history_trend_title">Weekly trend for the first group above</string>
     <string name="history_trend_rate">Week of %1$s: %2$d trips, %3$.1f km, %4$.1f events per 100 km</string>
     <string name="history_trend_short">Week of %1$s: %2$d trips, %3$.1f km, too little distance for a rate</string>
+    <string name="history_trend_chart">Events per 100 km by week: %1$d of %2$d weeks have trips, the highest rate is %3$.1f and %4$d of them have too little distance for a rate.</string>
+    <string name="history_trend_axis">Scale: 0 to %1$.1f events per 100 km. Hollow circles mean too little distance for a rate. Blank weeks had no comparable trips.</string>
     <string name="history_cohort_rate">%1$.1f events per 100 km</string>
     <string name="history_cohort_short">Not enough distance for a rate yet: at least %1$.0f km of completed trips are needed.</string>
     <string name="history_report_changed">This report changed while you were editing. It has been reloaded; try again.</string>

@@ -200,4 +200,26 @@ class CompareTripsTest {
         assertEquals(listOf(LocalDate.of(2026, 3, 30)), CompareTrips.trend(rows, Cohort("A", "r1"), zone, 5.0, 1).map { it.weekStart })
         assertTrue(CompareTrips.trend(emptyList(), Cohort("A", "r1"), zone, 5.0, 8).isEmpty())
     }
+
+    @Test
+    fun trendLayoutKeepsEmptyWeeksBlankAndWithheldRatesApart() {
+        fun point(
+            week: LocalDate,
+            rate: Double?,
+        ) = TrendPoint(week, 1, 10_000.0, 1, rate)
+        assertNull(TrendShape.layout(emptyList()))
+        val start = LocalDate.of(2026, 3, 2)
+        val layout =
+            TrendShape.layout(
+                listOf(point(start.plusWeeks(3), null), point(start, 4.0), point(start.plusWeeks(1), 12.5)),
+            )!!
+        // Input order does not matter. Week 2 has no trips, so it has no slot and the axis still spans four weeks.
+        assertEquals(4, layout.weeks)
+        assertEquals(listOf(0, 1, 3), layout.slots.map { it.week })
+        assertEquals(listOf(4.0, 12.5, null), layout.slots.map { it.rate })
+        assertEquals(12.5, layout.maxRate, 0.0)
+        // All rates withheld: the scale is zero and nothing is drawn as a bar.
+        assertEquals(0.0, TrendShape.layout(listOf(point(start, null)))!!.maxRate, 0.0)
+        assertEquals(1, TrendShape.layout(listOf(point(start, null)))!!.weeks)
+    }
 }

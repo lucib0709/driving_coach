@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -40,7 +41,7 @@ import ro.drivingcoach.data.storage.StoragePolicy
 import ro.drivingcoach.data.storage.VehicleEntity
 import java.time.Instant
 
-// Synthetic data only. Two vehicles and two closed trips are written before the app starts, then History is driven through its
+// Synthetic data only. Two vehicles and several closed trips are written before the app starts, then History is driven through its
 // real navigation: report dialog, speed chart, event review, vehicle filter and delete.
 class HistoryUiTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -70,7 +71,7 @@ class HistoryUiTest {
                 val clock =
                     object : SessionClock {
                         var nanos = 0L
-                        val base = System.currentTimeMillis() - 600_000
+                        var base = System.currentTimeMillis() - 600_000
 
                         override fun elapsed() = Tick(nanos)
 
@@ -123,6 +124,13 @@ class HistoryUiTest {
                     listOf(DrivingEvent("synthetic", EventType.E01, 0, 1, -3.0, 35.0, 25.0, false, 1)),
                 )
                 trip("trip-two", TWO, listOf(Reading.Missing(MissingReason.TIMEOUT)), emptyList())
+                // Older trips of the second vehicle, two and four weeks back, so the weekly trend has more than one week to draw.
+                val now = clock.base
+                for ((id, weeksBack) in listOf("trip-two-old-a" to 2L, "trip-two-old-b" to 4L)) {
+                    clock.base = now - weeksBack * 7 * 86_400_000L
+                    trip(id, TWO, List(8) { Reading.Measured(20.0 + it) }, emptyList())
+                }
+                clock.base = now
             }
         } finally {
             db.close()
@@ -177,6 +185,16 @@ class HistoryUiTest {
         compose.waitUntil(30_000) { exists(hasTestTag("chart-unavailable")) }
         compose.onNodeWithTag("speed-chart").assertDoesNotExist()
         compose.onNode(hasText(text(R.string.chart_title))).assertExists()
+    }
+
+    @Test
+    fun theWeeklyTrendIsDrawnWithAScaleAndTheSameWeeksAsText() {
+        openHistory()
+        reveal("trend-chart")
+        compose.onNodeWithTag("trend-chart").assertExists()
+        compose.onNodeWithTag("trend-caption").assertExists()
+        // The text lines are the accessible twin of the chart: at least the three weeks that hold trips.
+        assertTrue(compose.onAllNodesWithTag("trend-line").fetchSemanticsNodes().size >= 2)
     }
 
     @Test

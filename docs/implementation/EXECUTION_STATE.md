@@ -47,7 +47,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.2 | IN_PROGRESS | none | B61 B72 B79 B81 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 B78 |
-| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 |
+| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 B82 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 B76 B80 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
@@ -654,3 +654,12 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Hosted result of B80: [run 50465268679](https://github.com/lucib0709/driving_coach/actions/runs/50465268679) on `f277bba` passed every job on the second attempt. The first attempt's API 36 job failed in the prepare step with the known plugin-resolution error and was rerun with no code change.
 - New instrumented test `aReviewAfterTheRawReadingsExpiredStillAppliesAndCanBeUndone`: a closed trip whose raw readings were swept by retention (raw bytes are zero) still accepts a false-positive review and its undo. Revisions 1 and 2 are appended and linked, undo returns to the original figures, and the stored event facts are untouched. This covers the "annotation after raw expiry" case from the 008.2 automated list. It uses the same stand-in rescorer as the other journal tests, not the pinned score rules.
 - Local compile gate for androidTest passed. The test runs only in the hosted emulator jobs.
+
+## B82 · Weekly trend chart (009.2 software) · 2026-12-19
+
+- Hosted result of B81: [run 50476166869](https://github.com/lucib0709/driving_coach/actions/runs/50476166869) on `a239857` passed every job on the first attempt.
+- New `TrendChart` in the design system: one bar per week that has comparable trips, bars start at zero so height is the rate, weeks with trips but too little distance for a rate are a hollow circle on the baseline and never a zero bar, and weeks with no comparable trips are blank. The picture has a text description with the week counts, the highest rate and how many weeks are withheld, and a caption with the scale and the meaning of the markers. The text lines from B80 stay as the exact figures.
+- `TrendShape.layout` (core application, pure) places each week on a time axis by calendar-week offset, so a gap between trips is a gap in the chart and not a squeezed neighbour. One JVM test covers order independence, a blank week, withheld rates, all-withheld input and empty input. EN and RO strings.
+- `HistoryUiTest` now seeds two older trips of the second vehicle (two and four weeks back) and has a test that the chart, its caption and at least two trend lines exist. Existing History tests were checked by reading against the new seed and are expected to be unaffected. That test runs only in the hosted emulator jobs.
+- Not drawn: a rate axis with tick labels, per-bar labels and touch inspection. The exact figures are in the text lines under the chart.
+- Local strict gate passed. No emulator locally.

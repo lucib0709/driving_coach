@@ -6,6 +6,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 // Rows are kept when every set field matches. Dates are half-open UTC ranges: from is inclusive, until is exclusive.
@@ -154,3 +155,28 @@ data class TrendPoint(
     val events: Long,
     val ratePer100Km: Double?,
 )
+
+// Where each week sits on a time axis. Weeks without comparable trips stay blank so a gap is not drawn as a lower rate.
+data class TrendSlot(
+    val week: Int,
+    val rate: Double?,
+)
+
+data class TrendLayout(
+    val weeks: Int,
+    val maxRate: Double,
+    val slots: List<TrendSlot>,
+)
+
+object TrendShape {
+    fun layout(points: List<TrendPoint>): TrendLayout? {
+        if (points.isEmpty()) return null
+        val sorted = points.sortedBy { it.weekStart }
+        val first = sorted.first().weekStart
+        val slots =
+            sorted.map { point ->
+                TrendSlot(ChronoUnit.WEEKS.between(first, point.weekStart).toInt(), point.ratePer100Km)
+            }
+        return TrendLayout(slots.last().week + 1, slots.mapNotNull { it.rate }.maxOrNull() ?: 0.0, slots)
+    }
+}
