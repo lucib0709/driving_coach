@@ -45,8 +45,8 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | SOFTWARE_READY | none | B59 B77 |
 | 008.2 | IN_PROGRESS | none | B61 B72 |
-| 008.3 | IN_PROGRESS | none | B59–B61 B73 |
-| 009.1 | IN_PROGRESS | H7 | B58 B74 |
+| 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
+| 009.1 | IN_PROGRESS | H7 | B58 B74 B78 |
 | 009.2 | IN_PROGRESS | none | B58–B61 B71 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 B76 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
@@ -623,4 +623,11 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Not applicable as written: "one dimension missing". Both dimensions share one exposure gate today, so a single dimension cannot be unassessed alone. The overall-needs-both rule is tested through the gate.
 - Limits that remain: the eligible distance and moving coverage that feed the score come from the speed-derived recorder path (007.x). They have only been checked on synthetic and replayed data, not on real drives (H6). The score stays experimental, and the overall score stays unassessed in the app until lateral motion is qualified. SOFTWARE_READY here means the 008.1 software acceptance is met on synthetic evidence.
 - Local strict analytics and catalog tests and ktlint passed.
+
+## B78 · History screen UI test (008.3 and 009.1 software, test only) · 2026-12-19
+
+- Hosted result of B77: [run 50417800854](https://github.com/lucib0709/driving_coach/actions/runs/50417800854) on `a8937d5` passed every job on attempt 4. Attempts 1 to 3 each lost one or two jobs to the known KSP plugin resolution error in the prepare step. No code changed between attempts.
+- New `HistoryUiTest` writes two synthetic vehicles and two closed trips into a fresh database before the app starts, then drives the real navigation (start, History tab). It checks: the report dialog shows the experimental line and the speed chart with its caption for a trip with readings; a trip with no usable readings shows the explanation and no chart; reviewing an event on a trip whose figure cannot be recalculated shows the "cannot be recalculated" message, appends no revision and leaves the event editable; the vehicle filter narrows the list to one vehicle, cycles through both and returns to all; delete asks first, then removes only that trip. Test tags were added to the report, delete, filter and review buttons.
+- The first push failed all four tests because rows below the fold are not composed in a lazy list. The test now waits for the filter button and scrolls to each row. The hosted result of the corrected test: [run 50453084974](https://github.com/lucib0709/driving_coach/actions/runs/50453084974) on `2717d63` passed every job after one rerun of the API 26 job, which hit the KSP resolution error again.
+- Not covered: a successful review that appends a revision (needs a stored exposure from a real or replayed trip), the cohort panel, large font and TalkBack (H7), state restoration, and the export picker.
 
