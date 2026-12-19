@@ -44,7 +44,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.3 | SOFTWARE_READY | none | B14 |
 | 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | SOFTWARE_READY | none | B59 B77 |
-| 008.2 | IN_PROGRESS | none | B61 B72 B79 |
+| 008.2 | IN_PROGRESS | none | B61 B72 B79 B81 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 B78 |
 | 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 |
@@ -648,3 +648,9 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Not done: revised-versus-original scores in the History list, a chart for the trend, mixed-source and demo cohorts, recompute with a newer algorithm, and the profile-draft replay comparison screen (004.3, developer only, its "show differences" rule has no defined baseline yet).
 - Local strict gate passed.
 
+
+## B81 · Review after raw expiry (008.2 software) · 2026-12-19
+
+- Hosted result of B80: [run 50465268679](https://github.com/lucib0709/driving_coach/actions/runs/50465268679) on `f277bba` passed every job on the second attempt. The first attempt's API 36 job failed in the prepare step with the known plugin-resolution error and was rerun with no code change.
+- New instrumented test `aReviewAfterTheRawReadingsExpiredStillAppliesAndCanBeUndone`: a closed trip whose raw readings were swept by retention (raw bytes are zero) still accepts a false-positive review and its undo. Revisions 1 and 2 are appended and linked, undo returns to the original figures, and the stored event facts are untouched. This covers the "annotation after raw expiry" case from the 008.2 automated list. It uses the same stand-in rescorer as the other journal tests, not the pinned score rules.
+- Local compile gate for androidTest passed. The test runs only in the hosted emulator jobs.

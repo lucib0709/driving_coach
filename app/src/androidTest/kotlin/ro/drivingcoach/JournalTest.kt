@@ -274,6 +274,36 @@ class JournalTest : SessionClock {
         }
 
     @Test
+    fun aReviewAfterTheRawReadingsExpiredStillAppliesAndCanBeUndone() =
+        runBlocking {
+            writer.append("trip", sample(), listOf(event))
+            writer.checkpoint("trip", elapsed())
+            writer.finish("trip", TripOutcome.COMPLETED)
+            assertTrue(relaunch().isEmpty())
+            millis += policy.retentionMillis
+            assertTrue(relaunch().isEmpty())
+            assertEquals(0L, db.trips().rawBytes())
+            val history =
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+            val key =
+                history
+                    .details("trip")!!
+                    .rows
+                    .single()
+                    .id
+            val feedback = ro.drivingcoach.core.domain.EventFeedback.FALSE_POSITIVE
+            // The event facts and the stored exposure outlive the raw readings, so the review can still rescore from them.
+            assertEquals(AnnotationResult.Applied(1), history.annotate("trip", key, feedback, 0, "late-1", rescorer))
+            assertEquals(AnnotationResult.Applied(2), history.annotate("trip", key, null, 1, "late-2", rescorer))
+            val revisions = history.revisions("trip")
+            assertEquals(listOf(1, 2), revisions.map { it.revision })
+            assertEquals(revisions[0].before, revisions[1].after)
+            assertEquals(1, db.trips().events("trip", 1, 1).size)
+            assertEquals(0L, db.trips().rawBytes())
+        }
+
+    @Test
     fun simultaneousReviewsOfOneEventApplyExactlyOnceAndTheRestAreConflicts() =
         runBlocking {
             writer.append("trip", sample(), listOf(event))
