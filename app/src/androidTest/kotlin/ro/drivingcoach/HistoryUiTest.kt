@@ -97,6 +97,7 @@ class HistoryUiTest {
                     vehicle: String,
                     readings: List<Reading>,
                     events: List<DrivingEvent>,
+                    origin: Origin = Origin.SYNTHETIC,
                 ) {
                     garage.writeSelection(SelectionEntity(1, ++revision, vehicle, null, ADAPTER))
                     writer.open(id, vehicle, ADAPTER)
@@ -106,7 +107,7 @@ class HistoryUiTest {
                         val observation =
                             Observation(
                                 "replay",
-                                Telemetry.Sample(clock.elapsed(), Signal.SPEED, Origin.SYNTHETIC, reading),
+                                Telemetry.Sample(clock.elapsed(), Signal.SPEED, origin, reading),
                                 sent,
                                 "ecu1",
                                 "valid",
@@ -128,7 +129,8 @@ class HistoryUiTest {
                 val now = clock.base
                 for ((id, weeksBack) in listOf("trip-two-old-a" to 2L, "trip-two-old-b" to 4L)) {
                     clock.base = now - weeksBack * 7 * 86_400_000L
-                    trip(id, TWO, List(8) { Reading.Measured(20.0 + it) }, emptyList())
+                    // Only standard OBD speed adds to a trip's distance, and a trip without distance is left out of every comparison.
+                    trip(id, TWO, List(8) { Reading.Measured(20.0 + it) }, emptyList(), Origin.STANDARD_OBD)
                 }
                 clock.base = now
             }
