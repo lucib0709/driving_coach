@@ -43,7 +43,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.2 | SOFTWARE_READY | none | B13 |
 | 007.3 | SOFTWARE_READY | none | B14 |
 | 007.4 | IN_PROGRESS | H6 | B58 |
-| 008.1 | IN_PROGRESS | none | B59 |
+| 008.1 | SOFTWARE_READY | none | B59 B77 |
 | 008.2 | IN_PROGRESS | none | B61 B72 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 |
@@ -614,4 +614,13 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - Not done in 009.3: removing adapters or drivers, a trip still open for a removed vehicle (recovery closes it at next launch and it then shows in History without a vehicle entry), a restart-in-the-middle test on a real database, and an H7 visual check.
 - Local strict gate passed.
 - Hosted history of this batch: run 50406051457 (`b222f5b`) failed because my new test opened trips without selecting the vehicle first; run 50407688990 failed on a test adapter identity that violates the format (and the `checks` job hit the known KSP resolution flake); run 50409068961 passed checks and API 26 and `VehicleErasureTest` on API 36, but `RecordingServiceTest.theSystemStoppingTheServiceFinalizesTheTripAsInterruptedWithoutReportingRecording` failed on API 36 with `expected:<1> but was:<0>` for lease releases. That service finalizes on a detached scope, so the release can land just after the status changes. The test now waits for the finish and the release before asserting. No production code changed for this.
+
+## B77 · Re-read of 008.1 against its acceptance list and golden score tests (software only) · 2026-12-19
+
+- Hosted result of B76: [run 50410607859](https://github.com/lucib0709/driving_coach/actions/runs/50410607859) on `e878b89` passed every job.
+- Re-read result. Met by code already present: bundled-parameter decoding that rejects unknown versions, units, extra or missing keys and bad weights (`RuleDecoder`), clamped dimension scores at full precision, overall only when both dimensions are assessed, exclusions then E03/E05 overlap resolution then scoring, reasons for every unassessed result, raw, kept, excluded and suppressed counts (`ScoreFigures`), and a cohort key of vehicle plus rules version and digest (`CompareTrips`). Rescoring refuses any trip whose algorithm is not `speed-experimental-v1`.
+- Gaps found and closed here: no test pinned the R3 numbers or the gate boundaries. New `ScoreGoldensTest` checks the R3 worked example (85, 90, 87), excluding E01 only (90, 90, 90) with the original evidence and audit intact and undo restoring 87, 4.999 vs 5.0 vs 5.001 km, 0.7999 vs 0.8 vs 0.8001 coverage, no movement, a true zero-event trip scoring exactly 100, overlap across dimensions retained, E10 never changing a score, input order independence, 200,000 events and 10 million km staying finite and in range, and identical inputs giving identical reports. `CatalogTest` now also rejects fractions that no longer add to one and a zero penalty multiplier.
+- Not applicable as written: "one dimension missing". Both dimensions share one exposure gate today, so a single dimension cannot be unassessed alone. The overall-needs-both rule is tested through the gate.
+- Limits that remain: the eligible distance and moving coverage that feed the score come from the speed-derived recorder path (007.x). They have only been checked on synthetic and replayed data, not on real drives (H6). The score stays experimental, and the overall score stays unassessed in the app until lateral motion is qualified. SOFTWARE_READY here means the 008.1 software acceptance is met on synthetic evidence.
+- Local strict analytics and catalog tests and ktlint passed.
 

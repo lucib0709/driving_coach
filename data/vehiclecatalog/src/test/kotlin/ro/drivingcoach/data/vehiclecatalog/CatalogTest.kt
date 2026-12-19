@@ -69,6 +69,9 @@ class CatalogTest {
             "0.6" to "1.5",
             "-4.5" to "-1",
             "0.8" to "1.2",
+            // Dimension fractions that no longer add up to one, and a penalty multiplier of zero.
+            "\"anticipation\": 0.4" to "\"anticipation\": 0.5",
+            "\"penaltyMultiplier\": 5" to "\"penaltyMultiplier\": 0",
         )) {
             val changed = bytes.decodeToString().replace(key, replacement).encodeToByteArray()
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RuleDecoder.decode(changed) }
