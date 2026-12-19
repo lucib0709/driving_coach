@@ -46,7 +46,7 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 008.1 | SOFTWARE_READY | none | B59 B77 |
 | 008.2 | IN_PROGRESS | none | B61 B72 B79 B81 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
-| 009.1 | IN_PROGRESS | H7 | B58 B74 B78 |
+| 009.1 | IN_PROGRESS | H7 | B58 B74 B78 B83 |
 | 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 B80 B82 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 B76 B80 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
@@ -663,3 +663,10 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - `HistoryUiTest` now seeds two older trips of the second vehicle (two and four weeks back, with standard OBD speed so they get a distance and enter comparisons) and has a test that the chart, its caption and at least two trend lines exist. The first two pushes of this test failed on both emulators because no seeded trip had a distance, so every trip was left out of the trend and no chart was drawn. Distance needs standard OBD speed and a writer configured with a speed-gap limit, and the seed had neither. That was a seeding error and not a product defect. The seed now sets both for the two older trips only. Existing History tests were checked by reading against the new seed. That test runs only in the hosted emulator jobs.
 - Not drawn: a rate axis with tick labels, per-bar labels and touch inspection. The exact figures are in the text lines under the chart.
 - Local strict gate passed. No emulator locally.
+
+## B83 · History state survives recreation (009.1 and 009.2 software) · 2026-12-19
+
+- Hosted result of B82: [run 50483359716](https://github.com/lucib0709/driving_coach/actions/runs/50483359716) on `abdb080` passed every job after reruns. The two earlier pushes of the trend chart test failed on a seeding error (B82). On this run the API 26 job first failed `GarageUiTest.duplicateNicknamesAreFlagged` ("editor still open after save"), unrelated to the change, and passed on rerun with no code change. An earlier attempt had also hit the known KSP plugin-resolution error.
+- The History screen now keeps the chosen period, vehicle filter, page size and the open report (by trip id) across a rotation or process restart. Before, they were plain `remember` state and a recreated activity went back to "all trips" with no report open. The report is looked up from the reloaded list, so a trip deleted meanwhile just closes it.
+- New instrumented test: choose the last-7-days period and the second vehicle, open that trip's report, recreate the activity, and check the report is still open and, after closing it, the period and vehicle are unchanged and the other vehicle's trip is not listed. This covers part of the "Compose state restoration" item in 009.1's automated list. The live Trip screen and the review edit state (`editing`, error message, delete confirmation) are still not saved.
+- Local strict gate passed. No emulator locally, so the test runs only in the hosted jobs.

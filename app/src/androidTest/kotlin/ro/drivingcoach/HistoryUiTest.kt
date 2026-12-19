@@ -206,6 +206,27 @@ class HistoryUiTest {
     }
 
     @Test
+    fun thePeriodTheVehicleAndTheOpenReportSurviveRecreatingTheActivity() {
+        openHistory()
+        reveal("history-range")
+        compose.onNodeWithTag("history-range").performClick()
+        cycleFilter()
+        reveal("report-trip-two")
+        compose.onNodeWithTag("report-trip-two").performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("report-experimental")) }
+        compose.activityRule.scenario.recreate()
+        // Same screen, same period, same vehicle and the same report, without choosing anything again.
+        compose.waitUntil(30_000) { exists(hasTestTag("report-experimental")) }
+        compose.onNodeWithTag("report-close").performClick()
+        compose.waitUntil(30_000) { exists(hasTestTag("history-range")) }
+        reveal("history-range")
+        compose.onNodeWithTag("history-range").assertTextContains(text(R.string.history_range_7), substring = true)
+        reveal("history-filter")
+        compose.onNodeWithTag("history-filter").assertTextContains("Synthetic two", substring = true)
+        compose.onAllNodesWithTag("report-trip-one").assertCountEquals(0)
+    }
+
+    @Test
     fun theVehicleFilterNarrowsTheListAndCyclesBackToAll() {
         openHistory()
         reveal("history-filter")

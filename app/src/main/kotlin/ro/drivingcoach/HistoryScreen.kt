@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +71,8 @@ internal fun HistoryScreen(
 ) {
     val history = graph.history
     val rules = remember(graph) { runCatching { graph.rules() }.getOrNull() }
-    var details by remember { mutableStateOf<TripSummary?>(null) }
+    // What the reader chose survives a rotation or a process restart: the open report (by id), the period, the vehicle and the page.
+    var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackVersion by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
     var feedbackError by remember { mutableStateOf<Int?>(null) }
@@ -78,12 +80,14 @@ internal fun HistoryScreen(
     var trace by remember { mutableStateOf<SpeedTrace?>(null) }
     var evidence by remember { mutableStateOf<RecordedEvents?>(null) }
     var rows by remember { mutableStateOf<List<TripSummary>?>(null) }
-    var period by remember { mutableStateOf(Period.ALL) }
-    var budget by remember { mutableIntStateOf(20) }
+    val details = detailsId?.let { id -> rows?.firstOrNull { it.id == id } }
+    var periodIndex by rememberSaveable { mutableIntStateOf(0) }
+    val period = Period.entries[periodIndex.coerceIn(0, Period.entries.lastIndex)]
+    var budget by rememberSaveable { mutableIntStateOf(20) }
     var refresh by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf<TripSummary?>(null) }
-    var vehicleFilter by remember { mutableStateOf<String?>(null) }
+    var vehicleFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var export by remember { mutableStateOf<TripSummary?>(null) }
@@ -171,7 +175,7 @@ internal fun HistoryScreen(
                 )
             item {
                 OutlinedButton(
-                    onClick = { period = Period.entries[(period.ordinal + 1) % Period.entries.size] },
+                    onClick = { periodIndex = (period.ordinal + 1) % Period.entries.size },
                     modifier = Modifier.testTag("history-range"),
                 ) { Text(stringResource(R.string.history_range, stringResource(period.label))) }
             }
@@ -298,7 +302,7 @@ internal fun HistoryScreen(
                         val coverage = if (span == 0L) 0.0 else it.observedNanos * 100.0 / span
                         Text(stringResource(R.string.history_fusion, it.distanceMeters / 1000.0, coverage))
                     }
-                    OutlinedButton(onClick = { details = row }, modifier = Modifier.testTag("report-${row.id}")) {
+                    OutlinedButton(onClick = { detailsId = row.id }, modifier = Modifier.testTag("report-${row.id}")) {
                         Text(stringResource(R.string.history_report))
                     }
                     if (row.rawExpired || row.quarantined) Text(stringResource(R.string.history_limited))
@@ -327,7 +331,7 @@ internal fun HistoryScreen(
     details?.let { row ->
         val report = evidence
         AlertDialog(
-            onDismissRequest = { details = null },
+            onDismissRequest = { detailsId = null },
             title = { Text(stringResource(R.string.history_report)) },
             text = {
                 ReportEvidence(row, report, rules, !editing, feedbackError, revisions, trace) { eventKey, choice ->
@@ -365,7 +369,7 @@ internal fun HistoryScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { details = null }, modifier = Modifier.testTag("report-close")) {
+                TextButton(onClick = { detailsId = null }, modifier = Modifier.testTag("report-close")) {
                     Text(stringResource(android.R.string.ok))
                 }
             },
