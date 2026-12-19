@@ -1,6 +1,7 @@
 package ro.drivingcoach
 
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -270,6 +271,40 @@ class JournalTest : SessionClock {
             assertEquals(1, history.all().size)
             assertEquals(1, history.deleteAll())
             assertTrue(history.revisions("trip").isEmpty())
+        }
+
+    @Test
+    fun simultaneousReviewsOfOneEventApplyExactlyOnceAndTheRestAreConflicts() =
+        runBlocking {
+            writer.append("trip", sample(), listOf(event))
+            writer.checkpoint("trip", elapsed())
+            writer.finish("trip", TripOutcome.COMPLETED)
+            val history =
+                ro.drivingcoach.data.storage
+                    .RoomTripHistory(db)
+            val key =
+                history
+                    .details("trip")!!
+                    .rows
+                    .single()
+                    .id
+            val feedback = ro.drivingcoach.core.domain.EventFeedback.FALSE_POSITIVE
+            // Sixteen distinct commands all claim revision 0. Exactly one can win. The others see the new revision.
+            val results =
+                (1..16)
+                    .map { n ->
+                        async(
+                            kotlinx.coroutines.Dispatchers.Default,
+                        ) { history.annotate("trip", key, feedback, 0, "race-$n", rescorer) }
+                    }.map { it.await() }
+            assertEquals(1, results.count { it is AnnotationResult.Applied })
+            assertEquals(15, results.count { it is AnnotationResult.Conflict || it is AnnotationResult.Unchanged })
+            assertEquals(listOf(1), history.revisions("trip").map { it.revision })
+            assertEquals(1, history.details("trip")!!.revision)
+            // Retrying every command afterwards changes nothing: the winner is a duplicate and the losers stay refused.
+            val again = (1..16).map { n -> history.annotate("trip", key, feedback, 1, "race-$n", rescorer) }
+            assertTrue(again.all { it is AnnotationResult.Duplicate || it is AnnotationResult.Unchanged })
+            assertEquals(listOf(1), history.revisions("trip").map { it.revision })
         }
 
     @Test

@@ -30,6 +30,17 @@ data class HistoryFilter(
                     .toEpochMilli(),
             )
         }
+
+        // The last n local calendar days up to and including today, so "last 7 days" is today and the six days before it.
+        fun lastDays(
+            days: Int,
+            today: LocalDate,
+            zone: ZoneId,
+            vehicleId: String? = null,
+        ): HistoryFilter {
+            require(days >= 1)
+            return localDays(today.minusDays(days - 1L), today, zone, vehicleId)
+        }
     }
 }
 

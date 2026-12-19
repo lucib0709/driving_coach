@@ -214,6 +214,21 @@ class HistoryUiTest {
         reveal("report-trip-two")
         compose.onAllNodesWithTag("report-trip-one").assertCountEquals(0)
     }
+
+    @Test
+    fun thePeriodButtonCyclesAndKeepsRecentTripsVisible() {
+        openHistory()
+        for (label in listOf(R.string.history_range_7, R.string.history_range_30, R.string.history_range_all)) {
+            reveal("history-range")
+            compose.onNodeWithTag("history-range").performClick()
+            reveal("history-range")
+            compose.onNodeWithTag("history-range").assertTextContains(text(label), substring = true)
+            // Both trips were recorded minutes ago, so every period still lists them.
+            reveal("report-trip-one")
+            reveal("report-trip-two")
+            compose.onAllNodesWithTag("history-no-match").assertCountEquals(0)
+        }
+    }
 }
 
 private const val ONE = "11111111-1111-4111-8111-11111111111a"

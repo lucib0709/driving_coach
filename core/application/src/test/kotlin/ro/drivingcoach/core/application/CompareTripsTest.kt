@@ -100,4 +100,63 @@ class CompareTripsTest {
     fun aReversedDateRangeIsRejected() {
         HistoryFilter.localDays(LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 1), ZoneId.of("UTC"))
     }
+
+    @Test
+    fun lastDaysCoversTodayAndTheDaysBeforeItAndKeepsTheVehicleFilter() {
+        val zone = ZoneId.of("Europe/Bucharest")
+        val today = LocalDate.of(2026, 3, 30)
+        val week = HistoryFilter.lastDays(7, today, zone, "B")
+        // 2026-03-24 to 2026-03-30, with the 23-hour day on the 29th inside the span.
+        assertEquals(HistoryFilter.localDays(LocalDate.of(2026, 3, 24), today, zone, "B"), week)
+        assertEquals((6 * 24 + 23) * 3_600_000L, week.untilUtc!! - week.fromUtc!!)
+        assertEquals(HistoryFilter.localDays(today, today, zone), HistoryFilter.lastDays(1, today, zone))
+        val rows = listOf(trip("old", vehicle = "B", start = week.fromUtc!! - 1), trip("edge", vehicle = "B", start = week.fromUtc!!))
+        assertEquals(listOf("edge"), CompareTrips.filter(rows, week).map { it.id })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun lastDaysNeedsAtLeastOneDay() {
+        HistoryFilter.lastDays(0, LocalDate.of(2026, 1, 1), ZoneId.of("UTC"))
+    }
+
+    @Test
+    fun thousandsOfRecordsMatchADirectSumAndStayFast() {
+        val rows =
+            (0 until 5_000).map {
+                trip(
+                    "t$it",
+                    vehicle = if (it % 2 == 0) "A" else "B",
+                    start = (it / 3) * 1_000L,
+                    meters = 1_000.0 + it % 7 * 100,
+                    events = (it % 5).toLong(),
+                )
+            }
+        val started = System.nanoTime()
+        val stats = CompareTrips.cohorts(rows, 5.0)
+        val filtered = CompareTrips.filter(rows, HistoryFilter("A", 100_000, 900_000))
+        val millis = (System.nanoTime() - started) / 1_000_000
+        assertEquals(2, stats.size)
+        for (cohort in stats) {
+            val own = rows.filter { it.vehicleId == cohort.cohort.vehicleId }
+            assertEquals(own.sumOf { it.distanceMeters!! }, cohort.distanceMeters, 1e-6)
+            assertEquals(own.sumOf { it.eventCount!! }, cohort.events)
+            assertEquals(own.sumOf { it.eventCount!! } * 100_000.0 / own.sumOf { it.distanceMeters!! }, cohort.ratePer100Km!!, 1e-9)
+        }
+        assertTrue(filtered.all { it.vehicleId == "A" && it.startUtc in 100_000 until 900_000 })
+        assertTrue("took $millis ms", millis < 2_000)
+    }
+
+    @Test
+    fun aDeletedTripLeavesTheOthersTotalsExactlyAsADirectSumWithoutIt() {
+        val all =
+            listOf(
+                trip("a", meters = 4_000.0, events = 1),
+                trip("b", meters = 6_000.0, events = 4),
+                trip("c", meters = 10_000.0, events = 0),
+            )
+        val without = CompareTrips.cohorts(all.filter { it.id != "b" }, 5.0).single()
+        assertEquals(14_000.0, without.distanceMeters, 0.0)
+        assertEquals(1L, without.events)
+        assertEquals(1 * 100_000.0 / 14_000.0, without.ratePer100Km!!, 1e-9)
+    }
 }

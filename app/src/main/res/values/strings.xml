@@ -143,6 +143,11 @@
     <string name="data_erase_vehicle_detail">This permanently removes this vehicle, every closed trip recorded for it and the private check this phone keeps to recognise it. Other vehicles, drivers and adapters stay. If it was selected, the selection is cleared. Files you exported elsewhere are not affected, and the phone\'s storage is not securely wiped.</string>
     <string name="data_vehicle_erased">Vehicle and its trips erased.</string>
     <string name="data_erase_failed">Erasing failed. Check History and try again.</string>
+    <string name="history_range">Period: %1$s</string>
+    <string name="history_range_all">all time</string>
+    <string name="history_range_7">last 7 days</string>
+    <string name="history_range_30">last 30 days</string>
+    <string name="history_no_match">No trips match this vehicle and period.</string>
     <string name="history_filter">Showing: %1$s</string>
     <string name="history_filter_all">all vehicles</string>
     <string name="history_cohort_title">Comparable trips</string>

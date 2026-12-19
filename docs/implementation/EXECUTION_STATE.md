@@ -44,10 +44,10 @@ Implementation authorized and in progress on base `5355637` (v0.6). GitHub Actio
 | 007.3 | SOFTWARE_READY | none | B14 |
 | 007.4 | IN_PROGRESS | H6 | B58 |
 | 008.1 | SOFTWARE_READY | none | B59 B77 |
-| 008.2 | IN_PROGRESS | none | B61 B72 |
+| 008.2 | IN_PROGRESS | none | B61 B72 B79 |
 | 008.3 | IN_PROGRESS | none | B59–B61 B73 B78 |
 | 009.1 | IN_PROGRESS | H7 | B58 B74 B78 |
-| 009.2 | IN_PROGRESS | none | B58–B61 B71 |
+| 009.2 | IN_PROGRESS | none | B58–B61 B71 B79 |
 | 009.3 | IN_PROGRESS | H7 | B58 B70 B76 |
 | 010.1 | IN_PROGRESS | H2 H3 | B59 |
 | 010.2 | IN_PROGRESS | H7 | B59 |
@@ -630,4 +630,12 @@ Real defect found and fixed by the instrumented tests: the test wrote a revocati
 - New `HistoryUiTest` writes two synthetic vehicles and two closed trips into a fresh database before the app starts, then drives the real navigation (start, History tab). It checks: the report dialog shows the experimental line and the speed chart with its caption for a trip with readings; a trip with no usable readings shows the explanation and no chart; reviewing an event on a trip whose figure cannot be recalculated shows the "cannot be recalculated" message, appends no revision and leaves the event editable; the vehicle filter narrows the list to one vehicle, cycles through both and returns to all; delete asks first, then removes only that trip. Test tags were added to the report, delete, filter and review buttons.
 - The first push failed all four tests because rows below the fold are not composed in a lazy list. The test now waits for the filter button and scrolls to each row. The hosted result of the corrected test: [run 50453084974](https://github.com/lucib0709/driving_coach/actions/runs/50453084974) on `2717d63` passed every job after one rerun of the API 26 job, which hit the KSP resolution error again.
 - Not covered: a successful review that appends a revision (needs a stored exposure from a real or replayed trip), the cohort panel, large font and TalkBack (H7), state restoration, and the export picker.
+
+## B79 · Period filter, whole-history comparisons and a review race test (009.2 and 008.2 software) · 2026-12-19
+
+- Hosted result of B78: [run 50455927616](https://github.com/lucib0709/driving_coach/actions/runs/50455927616) on `7d7890f` passed every job after one rerun of the `checks` job, which hit the known KSP resolution error. The code under test is the same as in [run 50453084974](https://github.com/lucib0709/driving_coach/actions/runs/50453084974).
+- History now has a period button (all time, last 7 days, last 30 days). `HistoryFilter.lastDays` turns it into local calendar days in the phone's time zone (today and the days before it), so a 23 or 25 hour day is exact. The list, the vehicle filter and the comparable-trip panel now read every closed trip up to the history cap (5,000) and filter that, instead of filtering one page of 20 to 100. Before this change a filter could silently miss older matching trips and a cohort could count only the first page. Paging now only limits how many rows are drawn. An empty result says so.
+- Tests: three new JVM tests in `CompareTripsTest` (last-days boundaries across the March change in Bucharest, rejection of zero days, 5,000 mixed records matching a direct sum per cohort and finishing inside two seconds, and a deleted trip leaving the others exactly equal to a direct sum without it). `HistoryUiTest` gains a period-cycling test. `JournalTest` gains a race test: sixteen concurrent reviews of one event that all claim revision 0 must produce one applied revision and no other change, and retrying every command afterwards changes nothing.
+- Not done in 009.2: a trend screen over time, revised-versus-original scores in the list, mixed-source and demo cohorts (nothing separate is stored yet), and a custom date picker. Not done in 008.2: recompute with a newer algorithm and a hosted-device check of the race on slower storage.
+- Local strict gate passed.
 

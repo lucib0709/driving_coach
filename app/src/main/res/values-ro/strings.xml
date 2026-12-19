@@ -142,6 +142,11 @@
     <string name="data_erase_vehicle_detail">Aceasta elimină definitiv vehiculul, toate cursele încheiate înregistrate pentru el și verificarea privată pe care telefonul o păstrează pentru a-l recunoaște. Celelalte vehicule, șoferii și adaptoarele rămân. Dacă era selectat, selecția este anulată. Fișierele exportate în altă parte nu sunt afectate, iar spațiul de stocare al telefonului nu este șters securizat.</string>
     <string name="data_vehicle_erased">Vehiculul și cursele lui au fost șterse.</string>
     <string name="data_erase_failed">Ștergerea a eșuat. Verifică Istoricul și încearcă din nou.</string>
+    <string name="history_range">Perioadă: %1$s</string>
+    <string name="history_range_all">toată perioada</string>
+    <string name="history_range_7">ultimele 7 zile</string>
+    <string name="history_range_30">ultimele 30 de zile</string>
+    <string name="history_no_match">Nicio cursă nu corespunde acestui vehicul și acestei perioade.</string>
     <string name="history_filter">Se afișează: %1$s</string>
     <string name="history_filter_all">toate vehiculele</string>
     <string name="history_cohort_title">Curse comparabile</string>

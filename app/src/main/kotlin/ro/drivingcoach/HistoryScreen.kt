@@ -55,6 +55,8 @@ import ro.drivingcoach.core.domain.SpeedTrace
 import ro.drivingcoach.core.domain.TripOutcome
 import ro.drivingcoach.core.domain.TripSummary
 import java.text.DateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 
 @Composable
@@ -73,6 +75,7 @@ internal fun HistoryScreen(
     var trace by remember { mutableStateOf<SpeedTrace?>(null) }
     var evidence by remember { mutableStateOf<RecordedEvents?>(null) }
     var rows by remember { mutableStateOf<List<TripSummary>?>(null) }
+    var period by remember { mutableStateOf(Period.ALL) }
     var budget by remember { mutableIntStateOf(20) }
     var refresh by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf(false) }
@@ -134,9 +137,10 @@ internal fun HistoryScreen(
             }
         }
     }
-    LaunchedEffect(history, refresh, budget) {
+    LaunchedEffect(history, refresh) {
         try {
-            rows = history.recent(Long.MAX_VALUE, budget)
+            // Every closed trip up to the history cap, so filters and comparisons see the whole period and not just one page.
+            rows = history.all()
             error = false
         } catch (failure: CancellationException) {
             throw failure
@@ -155,7 +159,20 @@ internal fun HistoryScreen(
         } else {
             val known = summaries.map { it.vehicleId }.distinct()
             val activeFilter = vehicleFilter?.takeIf { it in known }
-            val visible = CompareTrips.filter(summaries, HistoryFilter(vehicleId = activeFilter))
+            val zone = ZoneId.systemDefault()
+            val visible =
+                CompareTrips.filter(
+                    summaries,
+                    period.days?.let { HistoryFilter.lastDays(it, LocalDate.now(zone), zone, activeFilter) }
+                        ?: HistoryFilter(vehicleId = activeFilter),
+                )
+            item {
+                OutlinedButton(
+                    onClick = { period = Period.entries[(period.ordinal + 1) % Period.entries.size] },
+                    modifier = Modifier.testTag("history-range"),
+                ) { Text(stringResource(R.string.history_range, stringResource(period.label))) }
+            }
+            if (visible.isEmpty()) item { Panel { Text(stringResource(R.string.history_no_match), Modifier.testTag("history-no-match")) } }
             if (known.size > 1) {
                 item {
                     OutlinedButton(
@@ -219,7 +236,7 @@ internal fun HistoryScreen(
                     }
                 }
             }
-            items(visible, key = { it.id }) { row ->
+            items(visible.take(budget), key = { it.id }) { row ->
                 Panel {
                     Text(DateFormat.getDateTimeInstance().format(Date(row.startUtc)), style = MaterialTheme.typography.titleMedium)
                     Text(vehicles[row.vehicleId] ?: stringResource(R.string.history_vehicle_removed))
@@ -254,7 +271,7 @@ internal fun HistoryScreen(
                     }
                 }
             }
-            if (summaries.size == budget && budget < 100) {
+            if (visible.size > budget) {
                 item { TextButton(onClick = { budget += 20 }) { Text(stringResource(R.string.history_older)) } }
             }
         }
@@ -327,6 +344,15 @@ internal fun HistoryScreen(
             dismissButton = { TextButton(onClick = { delete = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
+}
+
+private enum class Period(
+    val days: Int?,
+    @field:androidx.annotation.StringRes val label: Int,
+) {
+    ALL(null, R.string.history_range_all),
+    LAST_7(7, R.string.history_range_7),
+    LAST_30(30, R.string.history_range_30),
 }
 
 private data class RecentDistance(
